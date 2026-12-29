@@ -9,7 +9,6 @@ const morgan = require("morgan");
 const apiRoutes = require("./routes/api");
 
 const app = express();
-const PORT = Number(process.env.PORT) || 3245;
 
 app.use(helmet({ contentSecurityPolicy: false }));
 app.use(compression());
@@ -49,8 +48,11 @@ app.get(/.*/, (req, res) => {
   res.sendFile(path.join(__dirname, "public", "index.html"));
 });
 
-const server = app.listen(PORT, () => {
-  console.log(`\n✨ IGBALODE ALHAJA LUXURY WEARS running → http://localhost:${PORT}\n`);
-});
+if (require.main === module) {
+  const PORT = Number(process.env.PORT) || 3245;
+  app.listen(PORT, () => {
+    console.log(`\n✨ IGBALODE ALHAJA LUXURY WEARS running → http://localhost:${PORT}\n`);
+  });
+}
 
-module.exports = { app, server };
+module.exports = app;

@@ -2,18 +2,41 @@
 const router = express.Router();
 const fs = require("fs");
 const path = require("path");
+const os = require("os");
 const multer = require("multer");
 const crypto = require("crypto");
 const sampleProducts = require("../data/products");
 
 // ---------- Storage paths ----------
-const DATA_DIR = path.join(__dirname, "..", "data");
+const BUNDLED_DATA_DIR = path.join(__dirname, "..", "data");
+const IS_VERCEL = process.env.VERCEL === "1";
+const DATA_DIR = IS_VERCEL
+  ? path.join(os.tmpdir(), "igbalode-alhaja-luxury")
+  : BUNDLED_DATA_DIR;
 const PRODUCTS_JSON = path.join(DATA_DIR, "products.json");
 const ORDERS_JSON = path.join(DATA_DIR, "orders.json");
 const SUBS_JSON = path.join(DATA_DIR, "subscribers.json");
 const MSGS_JSON = path.join(DATA_DIR, "messages.json");
 const UPLOAD_DIR = path.join(DATA_DIR, "uploads");
-if (!fs.existsSync(UPLOAD_DIR)) fs.mkdirSync(UPLOAD_DIR, { recursive: true });
+
+if (IS_VERCEL) {
+  fs.mkdirSync(UPLOAD_DIR, { recursive: true });
+  for (const filename of ["products.json", "orders.json", "subscribers.json", "messages.json"]) {
+    const source = path.join(BUNDLED_DATA_DIR, filename);
+    const target = path.join(DATA_DIR, filename);
+    if (!fs.existsSync(target) && fs.existsSync(source)) fs.copyFileSync(source, target);
+  }
+  const bundledUploads = path.join(BUNDLED_DATA_DIR, "uploads");
+  if (fs.existsSync(bundledUploads)) {
+    for (const filename of fs.readdirSync(bundledUploads)) {
+      const source = path.join(bundledUploads, filename);
+      const target = path.join(UPLOAD_DIR, filename);
+      if (fs.statSync(source).isFile() && !fs.existsSync(target)) fs.copyFileSync(source, target);
+    }
+  }
+} else if (!fs.existsSync(UPLOAD_DIR)) {
+  fs.mkdirSync(UPLOAD_DIR, { recursive: true });
+}
 
 // ---------- Helpers ----------
 const readJSON = (file, fallback = []) => {
