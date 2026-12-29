@@ -970,3 +970,77 @@ img[src=""] { display: none; }
   .cat-card:hover img, .newsletter-form input:focus, .tab-btn:hover, .upload-zone:hover,
   .stat:hover, .product-row:hover { transform: none !important; }
 }
+
+/* Responsive orbit accent across the homepage and page banners */
+.hero::after, .page-hero::after {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  top: 50%;
+  left: 78%;
+  width: min(64vw, 590px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: conic-gradient(from 0deg, transparent 0deg 218deg,
+      rgba(217,185,122,.18) 252deg, rgba(217,185,122,.82) 294deg,
+      rgba(217,185,122,.26) 315deg, transparent 342deg 360deg);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 2px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 2px));
+  pointer-events: none;
+  transform: translate(-50%, -50%) rotate(0deg);
+  animation: pageOrbitRun 20s linear infinite;
+}
+.hero { --hero-orbit-radius: min(32vw, 295px); }
+.hero::before {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  top: 50%;
+  left: 78%;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--gold-bright);
+  box-shadow: 0 0 16px rgba(217,185,122,.9);
+  pointer-events: none;
+  transform: translate(-50%, 0) rotate(0deg) translateY(calc(0px - var(--hero-orbit-radius)));
+  animation: heroOrbitPoint 14s linear infinite;
+}
+@keyframes heroOrbitPoint {
+  to { transform: translate(-50%, 0) rotate(360deg) translateY(calc(0px - var(--hero-orbit-radius))); }
+}
+.page-hero { --page-orbit-radius: min(29vw, 260px); }
+.page-hero::after { left: 87%; width: min(58vw, 520px); }
+.page-hero .container { z-index: 2; isolation: isolate; }
+.page-hero .container::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: 50%;
+  left: 87%;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--gold-bright);
+  box-shadow: 0 0 16px rgba(217,185,122,.9);
+  pointer-events: none;
+  transform: translate(-50%, 0) rotate(0deg) translateY(calc(0px - var(--page-orbit-radius)));
+  animation: pageOrbitPoint 14s linear infinite;
+}
+@keyframes pageOrbitPoint {
+  to { transform: translate(-50%, 0) rotate(360deg) translateY(calc(0px - var(--page-orbit-radius))); }
+}
+@keyframes pageOrbitRun {
+  to { transform: translate(-50%, -50%) rotate(360deg); }
+}
+@media (max-width: 767px) {
+  .hero { --hero-orbit-radius: min(18vw, 70px); }
+  .hero::before { top: 30%; left: 80%; }
+  .hero::after { top: 30%; left: 80%; width: min(36vw, 140px); }
+  .page-hero { --page-orbit-radius: min(17vw, 64px); }
+  .page-hero::after { left: 83%; width: min(100vw, 380px); }
+  .page-hero .container::after { top: 50%; left: 80%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero::before, .hero::after, .page-hero::after, .page-hero .container::after { animation: none !important; }
+}
