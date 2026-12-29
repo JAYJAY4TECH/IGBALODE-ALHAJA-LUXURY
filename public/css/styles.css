@@ -910,3 +910,63 @@ img[src=""] { display: none; }
     transform: none !important;
   }
 }
+
+/* CROSS-SITE MOVEMENT, ROTATION, AND SCALE POLISH */
+.reveal {
+  transform: translateY(22px) scale(.985);
+  transition: opacity .85s cubic-bezier(0.22, 1, 0.36, 1),
+              transform .85s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.reveal.in { transform: translateY(0) scale(1); }
+.stagger > * { transform: translateY(20px) scale(.985); }
+.stagger.in > * { transform: translateY(0) scale(1); }
+
+.page-hero::before {
+  transform-origin: center;
+  animation: pageHeroDrift 18s ease-in-out infinite alternate;
+}
+@keyframes pageHeroDrift {
+  to { transform: translateX(1.5%) scale(1.035); opacity: .82; }
+}
+.promo::before {
+  transform-origin: center;
+  animation: promoImageDrift 24s ease-in-out infinite alternate;
+}
+@keyframes promoImageDrift {
+  to { transform: scale(1.045) rotate(.35deg); }
+}
+
+.brand-logo { transition: transform .45s cubic-bezier(0.22, 1, 0.36, 1); }
+.icon-btn svg, .product-action-btn svg, .socials a svg, .btn svg {
+  transition: transform .35s cubic-bezier(0.22, 1, 0.36, 1);
+  transform-origin: center;
+}
+.newsletter-form input { transition: transform .25s ease, border-color .35s ease, box-shadow .35s ease; }
+
+@media (hover: hover) and (pointer: fine) {
+  .brand:hover .brand-logo { transform: rotate(-6deg) scale(1.04); }
+  .icon-btn:hover svg { transform: rotate(7deg) scale(1.08); }
+  .product-action-btn:hover svg { transform: rotate(-8deg) scale(1.1); }
+  .socials a:hover svg { transform: rotate(9deg) scale(1.08); }
+  .btn:hover { transform: translateY(-2px) scale(1.02); }
+  .btn:hover svg { transform: translateX(2px) rotate(3deg); }
+  .product-card.reveal.in:hover { transform: translateY(-5px) scale(1.008); }
+  .product-card:hover .product-media img { transform: scale(1.07) rotate(.6deg); }
+  .cat-card:hover img { transform: scale(1.1) rotate(-.5deg); }
+  .newsletter-form input:focus { transform: scale(1.01); }
+  .tab-btn:hover, .upload-zone:hover { transform: translateY(-2px) scale(1.01); }
+  .stat:hover, .product-row:hover { transform: translateY(-2px) scale(1.008); }
+}
+.tab-btn, .upload-zone, .stat, .product-row {
+  transition: transform .35s cubic-bezier(0.22, 1, 0.36, 1),
+              background-color .3s ease, border-color .3s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-hero::before, .promo::before { animation: none !important; }
+  .reveal, .reveal.in, .stagger > *, .stagger.in > * { transform: none !important; }
+  .brand:hover .brand-logo, .icon-btn:hover svg, .product-action-btn:hover svg,
+  .socials a:hover svg, .btn:hover, .btn:hover svg, .product-card:hover .product-media img,
+  .cat-card:hover img, .newsletter-form input:focus, .tab-btn:hover, .upload-zone:hover,
+  .stat:hover, .product-row:hover { transform: none !important; }
+}
