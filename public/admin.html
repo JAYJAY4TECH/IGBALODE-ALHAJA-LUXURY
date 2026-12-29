@@ -84,10 +84,10 @@
     @keyframes loginGlowOne { to { transform:translate(90px,55px) scale(1.16); } }
     @keyframes loginGlowTwo { to { transform:translate(-80px,70px) scale(1.12); } }
     @keyframes loginGlowThree { to { transform:translate(70px,-70px) scale(1.14); } }
-    .login-ring { position:absolute; top:50%; left:50%; width:min(72vw,680px); aspect-ratio:1; border-radius:50%; background:conic-gradient(from 0deg,transparent 0deg,rgba(201,162,75,.12) 72deg,transparent 144deg,rgba(201,162,75,.12) 216deg,transparent 288deg,rgba(201,162,75,.12) 360deg); -webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 4px),#000 calc(100% - 1px)); mask:radial-gradient(farthest-side,transparent calc(100% - 4px),#000 calc(100% - 1px)); transform:translate(-50%,-50%) rotate(0deg); animation:loginRingRotate 60s linear infinite; }
+    .login-ring { position:absolute; top:36%; left:82%; width:min(22vw,300px); aspect-ratio:1; border-radius:50%; background:conic-gradient(from 0deg,transparent 0deg,rgba(201,162,75,.2) 72deg,transparent 144deg,rgba(201,162,75,.2) 216deg,transparent 288deg,rgba(201,162,75,.2) 360deg); -webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 7px),#000 calc(100% - 2px)); mask:radial-gradient(farthest-side,transparent calc(100% - 7px),#000 calc(100% - 2px)); transform:translate(-50%,-50%) rotate(0deg); animation:loginRingRotate 60s linear infinite; }
     @keyframes loginRingRotate { to { transform:translate(-50%,-50%) rotate(360deg); } }
-    .login-orbit { position:absolute; top:50%; left:50%; width:min(112vw,760px); aspect-ratio:1; border:1px solid rgba(201,162,75,.32); border-radius:50%; transform:translate(-50%,-50%) rotate(0deg); animation:loginOrbitRun 20s linear infinite; }
-    .login-orbit::before { content:""; position:absolute; top:-5px; left:50%; width:10px; height:10px; border-radius:50%; background:#c9a24b; box-shadow:0 0 14px rgba(201,162,75,.72); transform:translateX(-50%); }
+    .login-orbit { position:absolute; top:36%; left:82%; width:min(22vw,300px); aspect-ratio:1; border:3px solid rgba(201,162,75,.62); border-radius:50%; transform:translate(-50%,-50%) rotate(0deg); animation:loginOrbitRun 20s linear infinite; }
+    .login-orbit::before { content:""; position:absolute; top:-6px; left:50%; width:11px; height:11px; border-radius:50%; background:#c9a24b; box-shadow:0 0 16px rgba(201,162,75,.9); transform:translateX(-50%); }
     @keyframes loginOrbitRun { to { transform:translate(-50%,-50%) rotate(360deg); } }
     #loginView .login-box { position:relative; z-index:1; animation:loginCardFloat 6s ease-in-out infinite alternate; }
     @keyframes loginCardFloat { to { transform:translateY(-10px); } }
@@ -102,6 +102,9 @@
     .admin-dash-dots span:nth-child(4n + 3) { animation-delay:2s; }
     .admin-dash-dots span:nth-child(4n) { animation-delay:3s; }
     @keyframes dashDotPulse { 0%,100% { opacity:.3; } 50% { opacity:.8; } }
+    @media (max-width:767px) {
+      .login-ring, .login-orbit { top:29%; left:80%; width:min(32vw,116px); }
+    }
     @media (prefers-reduced-motion: reduce) {
       .admin-login-bg *, .admin-dash-bg * {
         animation:none !important;
