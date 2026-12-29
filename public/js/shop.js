@@ -78,6 +78,9 @@
   document.getElementById("mobileFilterBtn").addEventListener("click", () => {
     filters.classList.add("mobile-open");
   });
+  document.getElementById("closeFilters").addEventListener("click", () => {
+    filters.classList.remove("mobile-open");
+  });
   document.addEventListener("click", (e) => {
     if (
       filters.classList.contains("mobile-open") &&

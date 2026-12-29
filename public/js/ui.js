@@ -49,7 +49,8 @@ const UI = {
       <header class="navbar" id="navbar">
         <div class="container nav-inner">
           <a href="/index.html" class="brand">
-            <img src="/images/banner.jpeg" alt="IGBALODE ALHAJA LUXURY WEARS" style="height:52px;width:auto;object-fit:contain;" />
+            <span class="brand-logo" aria-hidden="true">IA</span>
+            <span class="brand-text"><span class="brand-name">IGBALODE ALHAJA</span><span class="brand-tag">LUXURY WEARS</span></span>
           </a>
           <nav class="nav-links">${linkHtml}</nav>
           <div class="nav-actions">
@@ -66,7 +67,8 @@ const UI = {
       <div class="mobile-nav" id="mobileNav">
         <div class="mobile-nav-head">
           <div class="brand">
-            <img src="/images/banner.jpeg" alt="IGBALODE ALHAJA LUXURY WEARS" style="height:48px;width:auto;object-fit:contain;filter:brightness(1.1);" />
+            <span class="brand-logo" aria-hidden="true">IA</span>
+            <span class="brand-text"><span class="brand-name">IGBALODE ALHAJA</span><span class="brand-tag">LUXURY WEARS</span></span>
           </div>
           <button class="icon-btn" id="closeNav" style="color:var(--alabaster)">${Icons.close}</button>
         </div>
@@ -114,7 +116,8 @@ const UI = {
           <div class="footer-grid">
             <div class="footer-brand">
               <div class="brand">
-                <img src="/images/banner.jpeg" alt="IGBALODE ALHAJA LUXURY WEARS" style="height:52px;width:auto;object-fit:contain;filter:brightness(1.15);" />
+                <span class="brand-logo" aria-hidden="true">IA</span>
+                <span class="brand-text"><span class="brand-name">IGBALODE ALHAJA</span><span class="brand-tag">LUXURY WEARS</span></span>
               </div>
               <p>Elegance redefined, Pure sophistication. Luxury fashion crafted for the discerning woman.</p>
               <div class="socials">
