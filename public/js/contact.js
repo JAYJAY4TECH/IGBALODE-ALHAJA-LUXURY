@@ -4,19 +4,19 @@
   UI.renderFooter();
   UI.observeReveals();
   const c = window.CONFIG;
+  const phoneList = Array.isArray(c.phoneList) && c.phoneList.length
+    ? c.phoneList
+    : String(c.phone || "").split(",").map((phone) => phone.trim()).filter(Boolean);
+  const whatsappList = Array.isArray(c.whatsappList) && c.whatsappList.length
+    ? c.whatsappList
+    : [c.whatsapp];
+  const formatPhone = (number) => {
+    const digits = String(number).replace(/\D/g, "");
+    return digits.replace(/^234(\d{3})(\d{3})(\d{4})$/, "+234 $1 $2 $3");
+  };
   document.getElementById("contactInfo").innerHTML = `
-    <div class="contact-item social-whatsapp">
-      ${Icons.whatsapp}
-      <div><strong>WhatsApp</strong><a href="${c.whatsappLink("Hello, I have a question.")}" target="_blank" rel="noopener">Chat with us</a></div>
-    </div>
-    <div class="contact-item">
-      ${Icons.phone}
-      <div><strong>Phone 1</strong><a href="tel:+2348075309913">+234 807 530 9913</a></div>
-    </div>
-    <div class="contact-item">
-      ${Icons.phone}
-      <div><strong>Phone 2</strong><a href="tel:+2348131989311">+234 813 198 9311</a></div>
-    </div>
+    ${phoneList.map((phone, i) => `<div class="contact-item">${Icons.phone}<div><strong>Phone ${i + 1}</strong><a href="tel:+${String(phone).replace(/\D/g, "")}">${formatPhone(phone)}</a></div></div>`).join("")}
+    ${whatsappList.map((number, i) => `<div class="contact-item social-whatsapp">${Icons.whatsapp}<div><strong>WhatsApp ${i + 1}</strong><a href="${c.whatsappLink("Hello, I have a question.", number)}" target="_blank" rel="noopener">${formatPhone(number)}</a></div></div>`).join("")}
     <div class="contact-item">
       ${Icons.mail}
       <div><strong>Email</strong><a href="mailto:${c.email}">${c.email}</a></div>

@@ -247,7 +247,7 @@ button { font-family: inherit; cursor: pointer; border: none; background: none; 
   inset: -4%;
   background-image: url("/images/background.jpeg");
   background-size: cover;
-  background-position: center;
+  background-position: center calc(50% + var(--hero-parallax, 0px));
   background-repeat: no-repeat;
   background-color: #000;
   animation: slowZoom 25s ease-in-out infinite alternate;
@@ -706,4 +706,61 @@ img[src=""] { display: none; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+}
+
+/* PREMIUM MOTION */
+@view-transition { navigation: auto; }
+::view-transition-old(root) { animation: pageFadeOut 180ms ease both; }
+::view-transition-new(root) { animation: pageFadeIn 320ms cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+@keyframes pageFadeOut { to { opacity: 0; } }
+@keyframes pageFadeIn { from { opacity: 0.78; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+
+.hero-content > * { animation: heroRise 850ms cubic-bezier(0.19, 1, 0.22, 1) both; }
+.hero-content > *:nth-child(1) { animation-delay: 80ms; }
+.hero-content > *:nth-child(2) { animation-delay: 190ms; }
+.hero-content > *:nth-child(3) { animation-delay: 310ms; }
+.hero-content > *:nth-child(4) { animation-delay: 430ms; }
+@keyframes heroRise { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: translateY(0); } }
+.hero-brand { display: block; margin-bottom: 1.15rem; color: var(--gold-bright); font-family: "Cormorant Garamond", Georgia, serif; font-size: clamp(1.2rem, 2.2vw, 1.7rem); font-weight: 500; line-height: 1.05; letter-spacing: 0.19em; }
+.page-hero .container > * { animation: heroRise 750ms cubic-bezier(0.19, 1, 0.22, 1) both; }
+.page-hero .container > *:nth-child(1) { animation-delay: 70ms; }
+.page-hero .container > *:nth-child(2) { animation-delay: 170ms; }
+.page-hero .container > *:nth-child(3) { animation-delay: 270ms; }
+
+.btn { isolation: isolate; transition: color 320ms ease, background-color 320ms ease, border-color 320ms ease, box-shadow 320ms ease, transform 320ms cubic-bezier(0.19, 1, 0.22, 1); }
+.btn::after { content: ""; position: absolute; z-index: -1; inset: 0; background: linear-gradient(110deg, transparent 28%, rgba(255,255,255,0.2) 48%, transparent 68%); transform: translateX(-130%); transition: transform 650ms cubic-bezier(0.19, 1, 0.22, 1); }
+.btn:hover { transform: translateY(-2px); box-shadow: 0 10px 28px rgba(10, 10, 10, 0.14); }
+.btn:hover::after { transform: translateX(130%); }
+.btn:active { transform: translateY(0) scale(0.985); }
+.product-card { transition: transform 520ms cubic-bezier(0.19, 1, 0.22, 1), box-shadow 520ms ease; }
+.product-card:hover { transform: translateY(-5px); }
+.product-grid > .product-card:nth-child(4n + 1) { transition-delay: 0ms; }
+.product-grid > .product-card:nth-child(4n + 2) { transition-delay: 70ms; }
+.product-grid > .product-card:nth-child(4n + 3) { transition-delay: 140ms; }
+.product-grid > .product-card:nth-child(4n + 4) { transition-delay: 210ms; }
+.product-action-btn, .icon-btn, .socials a { transition: color 260ms ease, background-color 260ms ease, border-color 260ms ease, transform 320ms cubic-bezier(0.34, 1.56, 0.64, 1); }
+.product-action-btn:hover, .socials a:hover { transform: translateY(-2px) scale(1.04); }
+.wish-pop { animation: wishPop 420ms cubic-bezier(0.34, 1.56, 0.64, 1); }
+.cart-added { animation: cartAdded 520ms cubic-bezier(0.34, 1.56, 0.64, 1); }
+@keyframes wishPop { 45% { transform: scale(1.24); } 100% { transform: scale(1); } }
+@keyframes cartAdded { 40% { transform: translateY(-3px) scale(1.035); } 100% { transform: translateY(0) scale(1); } }
+.mobile-nav { transition-duration: 560ms; }
+.reveal { transform: translateY(24px); transition-duration: 850ms; }
+.reveal.in { transition-delay: 0ms; }
+.reveal-delay-1.in { transition-delay: 100ms; }
+.reveal-delay-2.in { transition-delay: 180ms; }
+.reveal-delay-3.in { transition-delay: 260ms; }
+.reveal-delay-4.in { transition-delay: 340ms; }
+:focus-visible { outline: 2px solid var(--gold-deep); outline-offset: 4px; }
+.hero-bg { will-change: transform, background-position; }
+
+@media (max-width: 767px) {
+  .product-grid > .product-card:nth-child(n) { transition-delay: 0ms; }
+  .product-card:hover { transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
+  .hero-content > *, .hero-bg, .page-hero .container > * { animation: none; }
+  .hero-bg { will-change: auto; }
+  .product-card:hover, .btn:hover, .product-action-btn:hover, .socials a:hover { transform: none; }
 }

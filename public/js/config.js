@@ -5,8 +5,9 @@ const FALLBACK_CONFIG = {
   brandTag: "Elegance redefined, Pure sophistication",
   slogan: "Elegance redefined, Pure sophistication",
   whatsapp: "2348075309913",
-  phone: "+2348075309913, +2348131989311",
-  phoneList: ["+2348075309913", "+2348131989311"],
+  whatsappList: ["2348075309913", "2348131989317"],
+  phone: "+2348075309913, +2348131989317",
+  phoneList: ["+2348075309913", "+2348131989317"],
   email: "hello@igbalodealhaja.com",        // PLACEHOLDER
   instagram: "https://www.instagram.com/igbalode_alhaja1?cnvx=MWZ6cDd5cncydGI4bw==",
   facebook: "https://www.facebook.com/igbalodealhaja",
@@ -33,8 +34,9 @@ const CONFIG = {
   formatPrice(n) {
     return "₦" + Number(n).toLocaleString("en-NG");
   },
-  whatsappLink(message) {
-    return `https://wa.me/${this.whatsapp}?text=${encodeURIComponent(message)}`;
+  whatsappLink(message, number = this.whatsapp) {
+    const recipient = String(number || this.whatsapp).replace(/\D/g, "");
+    return `https://wa.me/${recipient}?text=${encodeURIComponent(message)}`;
   },
 };
 

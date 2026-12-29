@@ -97,9 +97,16 @@ router.get("/config", (req, res) => {
     businessName: "IGBALODE ALHAJA LUXURY WEARS",
     brandTag: "Elegance redefined, Pure sophistication",
     slogan: "Elegance redefined, Pure sophistication",
-    whatsapp: process.env.WHATSAPP_NUMBER || "2348075309913",
-    phone: process.env.PHONE || "+2348075309913, +2348131989311",
-    phoneList: ["+2348075309913", "+2348131989311"],
+    whatsapp: String(process.env.WHATSAPP_NUMBER || "2348075309913").replace(/\D/g, ""),
+    whatsappList: (process.env.WHATSAPP_NUMBERS || "2348075309913,2348131989317")
+      .split(",")
+      .map((number) => number.trim().replace(/\D/g, ""))
+      .filter(Boolean),
+    phone: process.env.PHONE || "+2348075309913, +2348131989317",
+    phoneList: (process.env.PHONE || "+2348075309913, +2348131989317")
+      .split(",")
+      .map((number) => number.trim())
+      .filter(Boolean),
     email: process.env.EMAIL || "hello@igbalodealhaja.com",
     instagram: process.env.INSTAGRAM || "https://www.instagram.com/igbalode_alhaja1?cnvx=MWZ6cDd5cncydGI4bw==",
     facebook: process.env.FACEBOOK || "https://www.facebook.com/igbalodealhaja",

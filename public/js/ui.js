@@ -83,6 +83,7 @@ const UI = {
       </div>
     `;
     document.getElementById("nav-root").innerHTML = nav;
+    UI.initHeroParallax();
 
     const navbar = document.getElementById("navbar");
     window.addEventListener("scroll", () => {
@@ -110,6 +111,16 @@ const UI = {
 
   renderFooter() {
     const c = window.CONFIG;
+    const phoneList = Array.isArray(c.phoneList) && c.phoneList.length
+      ? c.phoneList
+      : String(c.phone || "").split(",").map((phone) => phone.trim()).filter(Boolean);
+    const whatsappList = Array.isArray(c.whatsappList) && c.whatsappList.length
+      ? c.whatsappList
+      : [c.whatsapp];
+    const formatPhone = (number) => {
+      const digits = String(number).replace(/\D/g, "");
+      return digits.replace(/^234(\d{3})(\d{3})(\d{4})$/, "+234 $1 $2 $3");
+    };
     const footer = `
       <footer class="footer">
         <div class="container">
@@ -149,10 +160,9 @@ const UI = {
             <div>
               <h4>Contact</h4>
               <ul>
-                <li><a href="tel:+2348075309913">+234 807 530 9913</a></li>
-                <li><a href="tel:+2348131989311">+234 813 198 9311</a></li>
+                ${phoneList.map((phone) => `<li><a href="tel:+${String(phone).replace(/\D/g, "")}">${formatPhone(phone)}</a></li>`).join("")}
                 <li><a href="mailto:${c.email}">${c.email}</a></li>
-                <li><a href="${c.whatsappLink("Hello!")}" target="_blank" rel="noopener">WhatsApp Us</a></li>
+                ${whatsappList.map((number, i) => `<li><a href="${c.whatsappLink("Hello!", number)}" target="_blank" rel="noopener">WhatsApp ${i + 1}: ${formatPhone(number)}</a></li>`).join("")}
                 <li>${c.address}</li>
               </ul>
             </div>
@@ -180,6 +190,24 @@ const UI = {
       el.classList.add("bump");
       setTimeout(() => el.classList.remove("bump"), 350);
     }
+  },
+
+  initHeroParallax() {
+    const hero = document.querySelector(".hero");
+    const background = hero?.querySelector(".hero-bg");
+    if (!hero || !background || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    let queued = false;
+    const update = () => {
+      const progress = Math.min(window.scrollY, hero.offsetHeight);
+      background.style.setProperty("--hero-parallax", `${Math.round(progress * 0.045)}px`);
+      queued = false;
+    };
+    window.addEventListener("scroll", () => {
+      if (queued) return;
+      queued = true;
+      window.requestAnimationFrame(update);
+    }, { passive: true });
+    update();
   },
 
   toast(message) {
@@ -268,6 +296,9 @@ const UI = {
         const isWish = Store.inWishlist(id);
         wishBtn.classList.toggle("active", isWish);
         wishBtn.innerHTML = isWish ? Icons.heartFill : Icons.heart;
+        wishBtn.classList.remove("wish-pop");
+        void wishBtn.offsetWidth;
+        if (isWish) wishBtn.classList.add("wish-pop");
         UI.toast(isWish ? "Added to wishlist" : "Removed from wishlist");
       }
       const addBtn = e.target.closest(".add-to-cart-btn");
@@ -281,6 +312,9 @@ const UI = {
           color: product.colors?.[0] || null,
           qty: 1,
         });
+        addBtn.classList.remove("cart-added");
+        void addBtn.offsetWidth;
+        addBtn.classList.add("cart-added");
         UI.toast("Added to cart");
         UI.updateCartCount();
       }
