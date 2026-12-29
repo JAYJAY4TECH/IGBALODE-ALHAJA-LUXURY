@@ -77,24 +77,24 @@
   <style>
     #loginView, #adminView { position:relative; overflow:hidden; isolation:isolate; }
     .admin-login-bg, .admin-dash-bg { position:fixed; inset:0; z-index:0; overflow:hidden; pointer-events:none; }
-    .admin-login-bg .login-glow { position:absolute; width:min(38vw,340px); aspect-ratio:1; border-radius:50%; filter:blur(40px); will-change:transform; }
-    .login-glow-one { top:5%; left:7%; background:radial-gradient(circle,rgba(201,162,75,.18),transparent 70%); animation:loginGlowOne 18s ease-in-out infinite alternate; }
-    .login-glow-two { top:14%; right:8%; background:radial-gradient(circle,rgba(184,144,90,.12),transparent 70%); animation:loginGlowTwo 22s ease-in-out infinite alternate; }
-    .login-glow-three { bottom:1%; left:34%; background:radial-gradient(circle,rgba(228,199,123,.10),transparent 70%); animation:loginGlowThree 26s ease-in-out infinite alternate; }
-    @keyframes loginGlowOne { to { transform:translate(34px,24px) scale(1.08); } }
-    @keyframes loginGlowTwo { to { transform:translate(-30px,36px) scale(1.06); } }
-    @keyframes loginGlowThree { to { transform:translate(26px,-28px) scale(1.1); } }
-    .login-ring { position:absolute; top:50%; left:50%; width:min(72vw,680px); aspect-ratio:1; border-radius:50%; background:conic-gradient(from 0deg,transparent 0deg,rgba(201,162,75,.06) 72deg,transparent 144deg,rgba(201,162,75,.06) 216deg,transparent 288deg,rgba(201,162,75,.06) 360deg); -webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 1px),#000 calc(100% - .5px)); mask:radial-gradient(farthest-side,transparent calc(100% - 1px),#000 calc(100% - .5px)); transform:translate(-50%,-50%) rotate(0deg); animation:loginRingRotate 60s linear infinite; }
+    .admin-login-bg .login-glow { position:absolute; width:min(44vw,420px); aspect-ratio:1; border-radius:50%; filter:blur(40px); will-change:transform; }
+    .login-glow-one { top:5%; left:7%; background:radial-gradient(circle,rgba(201,162,75,.18) 0%,rgba(201,162,75,.14) 42%,transparent 72%); animation:loginGlowOne 18s ease-in-out infinite alternate; }
+    .login-glow-two { top:14%; right:8%; background:radial-gradient(circle,rgba(184,144,90,.12) 0%,rgba(184,144,90,.1) 42%,transparent 72%); animation:loginGlowTwo 22s ease-in-out infinite alternate; }
+    .login-glow-three { bottom:1%; left:34%; background:radial-gradient(circle,rgba(228,199,123,.10) 0%,rgba(228,199,123,.08) 42%,transparent 72%); animation:loginGlowThree 26s ease-in-out infinite alternate; }
+    @keyframes loginGlowOne { to { transform:translate(90px,55px) scale(1.16); } }
+    @keyframes loginGlowTwo { to { transform:translate(-80px,70px) scale(1.12); } }
+    @keyframes loginGlowThree { to { transform:translate(70px,-70px) scale(1.14); } }
+    .login-ring { position:absolute; top:50%; left:50%; width:min(72vw,680px); aspect-ratio:1; border-radius:50%; background:conic-gradient(from 0deg,transparent 0deg,rgba(201,162,75,.12) 72deg,transparent 144deg,rgba(201,162,75,.12) 216deg,transparent 288deg,rgba(201,162,75,.12) 360deg); -webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 4px),#000 calc(100% - 1px)); mask:radial-gradient(farthest-side,transparent calc(100% - 4px),#000 calc(100% - 1px)); transform:translate(-50%,-50%) rotate(0deg); animation:loginRingRotate 60s linear infinite; }
     @keyframes loginRingRotate { to { transform:translate(-50%,-50%) rotate(360deg); } }
     #loginView .login-box { position:relative; z-index:1; animation:loginCardFloat 6s ease-in-out infinite alternate; }
-    @keyframes loginCardFloat { to { transform:translateY(-6px); } }
+    @keyframes loginCardFloat { to { transform:translateY(-10px); } }
     #adminView .admin-wrap { position:relative; z-index:1; }
     .admin-dash-glow { position:absolute; top:-12vh; left:50%; width:min(82vw,1000px); height:min(62vh,620px); border-radius:50%; background:radial-gradient(ellipse,rgba(201,162,75,.2),transparent 68%); opacity:.12; transform:translateX(-50%) scale(1); animation:dashGlowBreath 10s ease-in-out infinite alternate; }
     @keyframes dashGlowBreath { to { transform:translateX(-50%) scale(1.05); opacity:.2; } }
-    .admin-dash-sweep { position:absolute; top:0; bottom:0; left:0; width:1px; background:linear-gradient(to bottom,transparent,rgba(201,162,75,.3) 18%,rgba(201,162,75,.3) 82%,transparent); opacity:.3; transform:translateX(-1px); animation:dashSweep 12s linear infinite; will-change:transform; }
+    .admin-dash-sweep { position:absolute; top:0; bottom:0; left:0; width:1px; background:linear-gradient(to bottom,transparent,rgba(201,162,75,.9) 18%,rgba(201,162,75,.9) 82%,transparent); opacity:.3; transform:translateX(-1px); animation:dashSweep 12s linear infinite; will-change:transform; }
     @keyframes dashSweep { to { transform:translateX(100vw); } }
     .admin-dash-dots { position:absolute; inset:0; display:grid; grid-template-columns:repeat(8,minmax(0,1fr)); grid-template-rows:repeat(6,minmax(0,1fr)); place-items:center; opacity:.15; }
-    .admin-dash-dots span { width:2px; height:2px; border-radius:50%; background:rgba(201,162,75,.8); opacity:.3; animation:dashDotPulse 8s ease-in-out infinite; will-change:opacity; }
+    .admin-dash-dots span { width:3px; height:3px; border-radius:50%; background:rgba(201,162,75,1); opacity:.3; animation:dashDotPulse 8s ease-in-out infinite; will-change:opacity; }
     .admin-dash-dots span:nth-child(4n + 2) { animation-delay:1s; }
     .admin-dash-dots span:nth-child(4n + 3) { animation-delay:2s; }
     .admin-dash-dots span:nth-child(4n) { animation-delay:3s; }
