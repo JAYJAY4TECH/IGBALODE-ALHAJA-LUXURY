@@ -1,0 +1,104 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Checkout — IGBALODE ALHAJA</title>
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body>
+  <div id="nav-root"></div>
+  <main>
+    <section class="page-hero">
+      <div class="container">
+        <span class="eyebrow" style="color:var(--gold-light)">Almost There</span>
+        <h1>Checkout</h1>
+      </div>
+    </section>
+    <div class="container">
+      <div class="checkout-layout">
+        <div>
+          <form class="form-card" id="checkoutForm" novalidate>
+            <h3>Delivery Information</h3>
+            <div class="form-grid two">
+              <div class="form-field">
+                <label for="fullName">Full Name *</label>
+                <input type="text" id="fullName" name="fullName" required />
+                <span class="error">Please enter your full name</span>
+              </div>
+              <div class="form-field">
+                <label for="phone">Phone Number *</label>
+                <input type="tel" id="phone" name="phone" required placeholder="e.g. 08012345678" />
+                <span class="error">Please enter a valid phone number</span>
+              </div>
+            </div>
+            <div class="form-grid two" style="margin-top:1rem">
+              <div class="form-field">
+                <label for="email">Email Address *</label>
+                <input type="email" id="email" name="email" required />
+                <span class="error">Please enter a valid email</span>
+              </div>
+              <div class="form-field">
+                <label for="state">State *</label>
+                <select id="state" name="state" required>
+                  <option value="">Select your state</option>
+                  <option>Lagos</option><option>Abuja (FCT)</option><option>Ogun</option>
+                  <option>Oyo</option><option>Rivers</option><option>Kano</option>
+                  <option>Kaduna</option><option>Enugu</option><option>Anambra</option>
+                  <option>Delta</option><option>Edo</option><option>Other</option>
+                </select>
+                <span class="error">Please select a state</span>
+              </div>
+            </div>
+            <div class="form-grid two" style="margin-top:1rem">
+              <div class="form-field">
+                <label for="city">City / Area *</label>
+                <input type="text" id="city" name="city" required />
+                <span class="error">Please enter your city</span>
+              </div>
+              <div class="form-field">
+                <label for="address">Delivery Address *</label>
+                <input type="text" id="address" name="address" required />
+                <span class="error">Please enter your delivery address</span>
+              </div>
+            </div>
+            <div class="form-field" style="margin-top:1rem">
+              <label for="notes">Order Notes (optional)</label>
+              <textarea id="notes" name="notes" placeholder="Any delivery instructions?"></textarea>
+            </div>
+
+            <h3 style="margin-top:2rem">Payment Method</h3>
+            <div class="payment-methods">
+              <label class="payment-method selected">
+                <input type="radio" name="payment" value="whatsapp" checked />
+                <div>
+                  <strong>Order via WhatsApp</strong>
+                  <span>Send your order to us directly on WhatsApp — fastest confirmation</span>
+                </div>
+              </label>
+              <label class="payment-method">
+                <input type="radio" name="payment" value="paystack" />
+                <div>
+                  <strong>Pay with Paystack</strong>
+                  <span>Secure online payment (card, bank, USSD)</span>
+                </div>
+              </label>
+            </div>
+
+            <button type="submit" class="btn btn-gold btn-block" style="margin-top:1.75rem;justify-content:center">
+              Place Order
+            </button>
+          </form>
+        </div>
+        <aside class="order-summary" id="checkoutSummary"></aside>
+      </div>
+    </div>
+  </main>
+  <div id="footer-root"></div>
+
+  <script src="/js/config.js"></script>
+  <script src="/js/store.js"></script>
+  <script src="/js/ui.js"></script>
+  <script src="/js/checkout.js"></script>
+</body>
+</html>

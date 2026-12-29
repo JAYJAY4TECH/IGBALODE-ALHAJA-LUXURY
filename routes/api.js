@@ -1,0 +1,417 @@
+﻿const express = require("express");
+const router = express.Router();
+const fs = require("fs");
+const path = require("path");
+const multer = require("multer");
+const crypto = require("crypto");
+const sampleProducts = require("../data/products");
+
+// ---------- Storage paths ----------
+const DATA_DIR = path.join(__dirname, "..", "data");
+const PRODUCTS_JSON = path.join(DATA_DIR, "products.json");
+const ORDERS_JSON = path.join(DATA_DIR, "orders.json");
+const SUBS_JSON = path.join(DATA_DIR, "subscribers.json");
+const MSGS_JSON = path.join(DATA_DIR, "messages.json");
+const UPLOAD_DIR = path.join(DATA_DIR, "uploads");
+if (!fs.existsSync(UPLOAD_DIR)) fs.mkdirSync(UPLOAD_DIR, { recursive: true });
+
+// ---------- Helpers ----------
+const readJSON = (file, fallback = []) => {
+  try {
+    const value = JSON.parse(fs.readFileSync(file, "utf8") || "[]");
+    return Array.isArray(fallback) && !Array.isArray(value) ? fallback : value;
+  } catch {
+    return fallback;
+  }
+};
+const writeJSON = (file, data) =>
+  fs.writeFileSync(file, JSON.stringify(data, null, 2), "utf8");
+
+function getAllProducts() {
+  const custom = readJSON(PRODUCTS_JSON, []);
+  const customIds = new Set(custom.map((p) => p.id));
+  return [...custom, ...sampleProducts.filter((p) => !customIds.has(p.id))];
+}
+
+// ---------- Multer upload ----------
+const storage = multer.diskStorage({
+  destination: (req, file, cb) => cb(null, UPLOAD_DIR),
+  filename: (req, file, cb) => {
+    const ext = path.extname(file.originalname).toLowerCase();
+    const safe = `${Date.now()}-${crypto.randomBytes(4).toString("hex")}${ext}`;
+    cb(null, safe);
+  },
+});
+const upload = multer({
+  storage,
+  limits: { fileSize: 5 * 1024 * 1024 },
+  fileFilter: (req, file, cb) => {
+    if (/image\/(jpeg|png|webp|jpg)/.test(file.mimetype)) cb(null, true);
+    else cb(new Error("Only image files are allowed"));
+  },
+});
+
+// Serve uploaded product images
+router.use("/uploads", express.static(UPLOAD_DIR));
+
+// ---------- Admin auth (Basic token) ----------
+function adminAuth(req, res, next) {
+  const header = req.headers.authorization || "";
+  const token = header.replace(/^Bearer\s+/i, "");
+  const expected =
+    "Basic " +
+    Buffer.from(
+      `${process.env.ADMIN_USERNAME || "admin"}:${process.env.ADMIN_PASSWORD || "igbalode2025"}`
+    ).toString("base64");
+  if (token === expected) return next();
+  return res.status(401).json({ error: "Unauthorized" });
+}
+
+// ================= PUBLIC ROUTES =================
+
+router.get("/config", (req, res) => {
+  res.json({
+    businessName: "IGBALODE ALHAJA LUXURY WEARS",
+    brandTag: "Elegance redefined, Pure sophistication",
+    slogan: "Elegance redefined, Pure sophistication",
+    whatsapp: process.env.WHATSAPP_NUMBER || "2348075309913",
+    phone: process.env.PHONE || "+2348075309913, +2348131989311",
+    phoneList: ["+2348075309913", "+2348131989311"],
+    email: process.env.EMAIL || "hello@igbalodealhaja.com",
+    instagram: process.env.INSTAGRAM || "https://www.instagram.com/igbalode_alhaja1?cnvx=MWZ6cDd5cncydGI4bw==",
+    facebook: process.env.FACEBOOK || "https://www.facebook.com/igbalodealhaja",
+    tiktok: process.env.TIKTOK || "https://www.tiktok.com/@igbalode.alhaja1?_r=1&_t=ZS-9Cbjk1Yg4ka",
+    address: process.env.ADDRESS || "Ibadan, Nigeria",
+    paystackPublicKey: process.env.PAYSTACK_PUBLIC_KEY || "",
+    categories: [
+      "Luxury Abaya",
+      "Egyptian Abaya",
+      "Dubai Abaya",
+      "Jalab",
+      "Hijab",
+      "Scarf",
+      "Turkey Wears",
+      "Luxury Wears",
+    ],
+  });
+});
+
+router.get("/products", (req, res) => {
+  res.json(getAllProducts());
+});
+
+router.get("/products/:slug", (req, res) => {
+  const product = getAllProducts().find((p) => p.slug === req.params.slug);
+  if (!product) return res.status(404).json({ error: "Product not found" });
+  res.json(product);
+});
+
+router.post("/newsletter", (req, res) => {
+  const email =
+    typeof req.body?.email === "string" ? req.body.email.trim().toLowerCase() : "";
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
+    return res.status(400).json({ error: "Valid email required" });
+  const subs = readJSON(SUBS_JSON, []);
+  if (!subs.find((s) => s.email === email)) {
+    subs.push({ email, at: new Date().toISOString() });
+    writeJSON(SUBS_JSON, subs);
+  }
+  console.log("📧 Newsletter:", email);
+  res.json({ ok: true, message: "Welcome to the luxury circle." });
+});
+
+router.post("/contact", (req, res) => {
+  const body = req.body || {};
+  const name = typeof body.name === "string" ? body.name.trim() : "";
+  const email = typeof body.email === "string" ? body.email.trim() : "";
+  const message = typeof body.message === "string" ? body.message.trim() : "";
+  if (!name || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !message)
+    return res.status(400).json({ error: "All fields required" });
+  const msgs = readJSON(MSGS_JSON, []);
+  msgs.push({ name, email, message, at: new Date().toISOString() });
+  writeJSON(MSGS_JSON, msgs);
+  console.log("✉️ Contact:", { name, email });
+  res.json({ ok: true, message: "Thank you — we'll be in touch." });
+});
+
+// ---------- Orders ----------
+router.post("/orders", (req, res) => {
+  const { customer, items, subtotal, delivery, total, payment } = req.body || {};
+  if (
+    !customer ||
+    typeof customer !== "object" ||
+    typeof customer.fullName !== "string" ||
+    !customer.fullName.trim() ||
+    typeof customer.phone !== "string" ||
+    !customer.phone.trim() ||
+    typeof customer.email !== "string" ||
+    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customer.email.trim()) ||
+    typeof customer.state !== "string" ||
+    !customer.state.trim() ||
+    typeof customer.city !== "string" ||
+    !customer.city.trim() ||
+    typeof customer.address !== "string" ||
+    !customer.address.trim() ||
+    !Array.isArray(items) ||
+    !items.length ||
+    !["whatsapp", "paystack"].includes(payment) ||
+    !Number.isFinite(Number(subtotal)) ||
+    Number(subtotal) < 0 ||
+    !Number.isFinite(Number(delivery)) ||
+    Number(delivery) < 0 ||
+    !Number.isFinite(Number(total)) ||
+    Number(total) < 0 ||
+    !items.every(
+      (item) =>
+        item &&
+        typeof item.name === "string" &&
+        Number.isFinite(Number(item.price)) &&
+        Number(item.price) >= 0 &&
+        Number.isInteger(Number(item.qty)) &&
+        Number(item.qty) > 0
+    )
+  ) {
+    return res.status(400).json({ error: "Missing order data" });
+  }
+  const calculatedSubtotal = items.reduce(
+    (sum, item) => sum + Number(item.price) * Number(item.qty),
+    0
+  );
+  if (
+    Math.round(calculatedSubtotal) !== Math.round(Number(subtotal)) ||
+    Math.round(Number(subtotal) + Number(delivery)) !== Math.round(Number(total))
+  ) {
+    return res.status(400).json({ error: "Order totals do not match the submitted items" });
+  }
+
+  const orders = readJSON(ORDERS_JSON, []);
+  const code = "IGB-" + crypto.randomBytes(3).toString("hex").toUpperCase();
+
+  const order = {
+    id: Date.now().toString(),
+    code,
+    customer,
+    items,
+    subtotal,
+    delivery,
+    total,
+    payment,
+    status: "Pending",
+    note: "",
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+    history: [{ status: "Pending", at: new Date().toISOString() }],
+  };
+  orders.push(order);
+  writeJSON(ORDERS_JSON, orders);
+  console.log("🛍️ New order:", code);
+  res.json({ ok: true, code, order });
+});
+
+router.get("/orders/track/:code", (req, res) => {
+  const orders = readJSON(ORDERS_JSON, []);
+  const order = orders.find(
+    (o) => o.code.toUpperCase() === req.params.code.toUpperCase()
+  );
+  if (!order)
+    return res.status(404).json({ error: "Order not found. Check your tracking code." });
+  res.json({
+    code: order.code,
+    status: order.status,
+    note: order.note,
+    items: order.items,
+    subtotal: order.subtotal,
+    delivery: order.delivery,
+    total: order.total,
+    createdAt: order.createdAt,
+    updatedAt: order.updatedAt,
+    history: order.history,
+    customer: {
+      fullName: order.customer.fullName,
+      city: order.customer.city,
+      state: order.customer.state,
+    },
+  });
+});
+
+// ================= ADMIN ROUTES =================
+
+router.post("/admin/login", (req, res) => {
+  const { username, password } = req.body || {};
+  const ok =
+    username === (process.env.ADMIN_USERNAME || "admin") &&
+    password === (process.env.ADMIN_PASSWORD || "igbalode2025");
+  if (!ok) return res.status(401).json({ error: "Invalid credentials" });
+  const token = "Basic " + Buffer.from(`${username}:${password}`).toString("base64");
+  res.json({ ok: true, token });
+});
+
+router.get("/admin/stats", adminAuth, (req, res) => {
+  const orders = readJSON(ORDERS_JSON, []);
+  const custom = readJSON(PRODUCTS_JSON, []);
+  const revenue = orders
+    .filter((o) => o.status !== "Cancelled")
+    .reduce((s, o) => s + Number(o.total || 0), 0);
+  res.json({
+    orders: orders.length,
+    pending: orders.filter((o) => o.status === "Pending").length,
+    revenue,
+    products: getAllProducts().length,
+    customProducts: custom.length,
+  });
+});
+
+router.post("/admin/upload", adminAuth, upload.array("images", 6), (req, res) => {
+  const urls = (req.files || []).map((f) => `/api/uploads/${f.filename}`);
+  res.json({ ok: true, urls });
+});
+
+router.post("/admin/products", adminAuth, (req, res) => {
+  const p = req.body || {};
+  if (
+    typeof p.name !== "string" ||
+    !p.name.trim() ||
+    !Number.isFinite(Number(p.price)) ||
+    Number(p.price) <= 0
+  )
+    return res.status(400).json({ error: "Name and price required" });
+
+  const list = readJSON(PRODUCTS_JSON, []);
+  const id = p.id || "custom-" + Date.now();
+  const slug =
+    p.slug ||
+    p.name
+      .toLowerCase()
+      .trim()
+      .replace(/[^a-z0-9\s-]/g, "")
+      .replace(/\s+/g, "-") +
+      "-" +
+      Math.random().toString(36).slice(2, 6);
+
+  const parseList = (v) =>
+    Array.isArray(v)
+      ? v
+      : String(v || "")
+          .split(",")
+          .map((s) => s.trim())
+          .filter(Boolean);
+
+  const images = parseList(p.images);
+  if (!images.length)
+    return res.status(400).json({ error: "At least one product image is required" });
+
+  const product = {
+    id,
+    slug,
+    name: p.name,
+    category: p.category || "Luxury Wears",
+    price: Number(p.price),
+    oldPrice: p.oldPrice ? Number(p.oldPrice) : null,
+    badge: p.badge || null,
+    popularity: Number(p.popularity || 80),
+    isNew: p.isNew !== undefined ? !!p.isNew : true,
+    colors: parseList(p.colors),
+    sizes: parseList(p.sizes),
+    description: p.description || "",
+    images,
+  };
+
+  const idx = list.findIndex((x) => x.id === id);
+  if (idx >= 0) list[idx] = product;
+  else list.push(product);
+
+  writeJSON(PRODUCTS_JSON, list);
+  res.json({ ok: true, product });
+});
+
+router.delete("/admin/products/:id", adminAuth, (req, res) => {
+  const list = readJSON(PRODUCTS_JSON, []);
+  const next = list.filter((p) => p.id !== req.params.id);
+  writeJSON(PRODUCTS_JSON, next);
+  res.json({ ok: true });
+});
+
+router.get("/admin/orders", adminAuth, (req, res) => {
+  const orders = readJSON(ORDERS_JSON, []);
+  orders.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+  res.json(orders);
+});
+
+router.patch("/admin/orders/:code", adminAuth, (req, res) => {
+  const { status, note } = req.body || {};
+  const orders = readJSON(ORDERS_JSON, []);
+  const order = orders.find(
+    (o) => o.code.toUpperCase() === req.params.code.toUpperCase()
+  );
+  if (!order) return res.status(404).json({ error: "Order not found" });
+
+  const allowedStatuses = [
+    "Pending",
+    "Confirmed",
+    "Processing",
+    "Shipped",
+    "Delivered",
+    "Cancelled",
+  ];
+  if (status && !allowedStatuses.includes(status))
+    return res.status(400).json({ error: "Invalid order status" });
+
+  if (status) {
+    order.status = status;
+    order.history = order.history || [];
+    order.history.push({ status, at: new Date().toISOString() });
+  }
+  if (note !== undefined) order.note = note;
+  order.updatedAt = new Date().toISOString();
+
+  writeJSON(ORDERS_JSON, orders);
+  res.json({ ok: true, order });
+});
+
+router.get("/admin/messages", adminAuth, (req, res) => {
+  const msgs = readJSON(MSGS_JSON, []);
+  res.json(msgs);
+});
+
+router.post("/checkout/paystack", async (req, res) => {
+  const email = typeof req.body?.email === "string" ? req.body.email.trim() : "";
+  const amount = Number(req.body?.amount);
+  if (!process.env.PAYSTACK_SECRET_KEY)
+    return res.status(503).json({ error: "Payment not configured yet" });
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !Number.isFinite(amount) || amount <= 0)
+    return res.status(400).json({ error: "Valid email and positive amount required" });
+  try {
+    const callbackBase = process.env.PUBLIC_BASE_URL || req.get("origin");
+    const payload = { email, amount: Math.round(amount * 100) };
+    if (callbackBase) payload.callback_url = `${callbackBase}/checkout.html`;
+    const r = await fetch("https://api.paystack.co/transaction/initialize", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${process.env.PAYSTACK_SECRET_KEY}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(payload),
+    });
+    const data = await r.json();
+    if (!r.ok || !data.status || !data.data?.authorization_url)
+      return res.status(502).json({ error: data.message || "Paystack initialization failed" });
+    res.json({
+      authorization_url: data.data.authorization_url,
+      reference: data.data.reference,
+    });
+  } catch {
+    res.status(500).json({ error: "Payment gateway error" });
+  }
+});
+
+// ---------- Error handler (multer + generic) ----------
+router.use((err, req, res, next) => {
+  if (err instanceof multer.MulterError) {
+    const status = err.code === "LIMIT_FILE_SIZE" ? 413 : 400;
+    return res.status(status).json({ error: err.message });
+  }
+  if (err) return res.status(400).json({ error: err.message || "Invalid request" });
+  return next();
+});
+
+module.exports = router;

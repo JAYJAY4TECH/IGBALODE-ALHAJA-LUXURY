@@ -1,0 +1,56 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Contact Us — IGBALODE ALHAJA</title>
+  <meta name="description" content="Get in touch with IGBALODE ALHAJA LUXURY WEARS." />
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body>
+  <div id="nav-root"></div>
+  <main>
+    <section class="page-hero">
+      <div class="container">
+        <span class="eyebrow" style="color:var(--gold-light)">We'd Love to Hear From You</span>
+        <h1>Contact Us</h1>
+      </div>
+    </section>
+    <div class="container">
+      <div class="contact-grid">
+        <div class="contact-info-card reveal">
+          <h3>Get in Touch</h3>
+          <div id="contactInfo"></div>
+        </div>
+        <form class="form-card reveal reveal-delay-1" id="contactForm" novalidate>
+          <h3>Send a Message</h3>
+          <div class="form-grid">
+            <div class="form-field">
+              <label for="cName">Full Name *</label>
+              <input type="text" id="cName" name="name" required />
+              <span class="error">Please enter your name</span>
+            </div>
+            <div class="form-field">
+              <label for="cEmail">Email Address *</label>
+              <input type="email" id="cEmail" name="email" required />
+              <span class="error">Please enter a valid email</span>
+            </div>
+            <div class="form-field">
+              <label for="cMessage">Message *</label>
+              <textarea id="cMessage" name="message" required></textarea>
+              <span class="error">Please enter your message</span>
+            </div>
+          </div>
+          <button type="submit" class="btn btn-gold" style="margin-top:1.25rem">Send Message</button>
+        </form>
+      </div>
+    </div>
+  </main>
+  <div id="footer-root"></div>
+
+  <script src="/js/config.js"></script>
+  <script src="/js/store.js"></script>
+  <script src="/js/ui.js"></script>
+  <script src="/js/contact.js"></script>
+</body>
+</html>

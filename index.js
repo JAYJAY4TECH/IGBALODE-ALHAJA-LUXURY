@@ -1,0 +1,56 @@
+﻿require("dotenv").config();
+const express = require("express");
+const path = require("path");
+const cors = require("cors");
+const helmet = require("helmet");
+const compression = require("compression");
+const morgan = require("morgan");
+
+const apiRoutes = require("./routes/api");
+
+const app = express();
+const PORT = Number(process.env.PORT) || 3245;
+
+app.use(helmet({ contentSecurityPolicy: false }));
+app.use(compression());
+app.use(cors());
+app.use(morgan("dev"));
+app.use(express.json({ limit: "1mb" }));
+app.use(express.urlencoded({ extended: true }));
+
+// API
+app.use("/api", apiRoutes);
+app.use((err, req, res, next) => {
+  if (req.path.startsWith("/api/")) {
+    const status = Number(err.status || err.statusCode) || 400;
+    return res.status(status).json({ error: err.message || "Invalid request" });
+  }
+  return next(err);
+});
+
+// Static frontend
+app.use(express.static(path.join(__dirname, "public"), {
+  maxAge: "1d",
+  setHeaders(res, filePath) {
+    const ext = path.extname(filePath).toLowerCase();
+    if ([".html", ".js", ".css"].includes(ext)) {
+      if (ext === ".html") res.setHeader("Content-Type", "text/html; charset=utf-8");
+      if (ext === ".js") res.setHeader("Content-Type", "application/javascript; charset=utf-8");
+      if (ext === ".css") res.setHeader("Content-Type", "text/css; charset=utf-8");
+      res.setHeader("Cache-Control", "no-cache");
+    }
+  },
+}));
+
+// SPA-ish fallback for clean URLs
+app.get(/.*/, (req, res) => {
+  if (req.path.startsWith("/api/")) return res.status(404).json({ error: "API route not found" });
+  if (path.extname(req.path)) return res.status(404).send("Not found");
+  res.sendFile(path.join(__dirname, "public", "index.html"));
+});
+
+const server = app.listen(PORT, () => {
+  console.log(`\n✨ IGBALODE ALHAJA LUXURY WEARS running → http://localhost:${PORT}\n`);
+});
+
+module.exports = { app, server };

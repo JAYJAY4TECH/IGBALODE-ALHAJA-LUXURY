@@ -1,0 +1,37 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Track Your Order — IGBALODE ALHAJA</title>
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body>
+  <div id="nav-root"></div>
+  <main>
+    <section class="page-hero">
+      <div class="container">
+        <span class="eyebrow" style="color:var(--gold-light)">Order Tracking</span>
+        <h1>Track Your Order</h1>
+        <p>Enter your tracking code to see your order status.</p>
+      </div>
+    </section>
+    <div class="container" style="padding:3rem 0 5rem;max-width:640px">
+      <form class="form-card" id="trackForm" style="margin-bottom:1.5rem">
+        <div class="form-field">
+          <label for="code">Tracking Code</label>
+          <input type="text" id="code" placeholder="e.g. IGB-482913" required />
+        </div>
+        <button type="submit" class="btn btn-gold btn-block" style="margin-top:1rem">Track Order</button>
+      </form>
+      <div id="trackResult"></div>
+    </div>
+  </main>
+  <div id="footer-root"></div>
+
+  <script src="/js/config.js"></script>
+  <script src="/js/store.js"></script>
+  <script src="/js/ui.js"></script>
+  <script src="/js/track.js"></script>
+</body>
+</html>

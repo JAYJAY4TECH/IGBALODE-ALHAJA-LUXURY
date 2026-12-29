@@ -1,0 +1,287 @@
+﻿window.CONFIG.load().then(() => { UI.renderNavbar("Admin"); UI.renderFooter(); });
+const ADMIN_KEY = "igb_admin_token";
+const getToken = () => localStorage.getItem(ADMIN_KEY);
+const setToken = (t) => localStorage.setItem(ADMIN_KEY, t);
+const clearToken = () => localStorage.removeItem(ADMIN_KEY);
+
+const api = async (url, opts = {}) => {
+  const token = getToken();
+  const headers = { ...(opts.headers || {}) };
+  if (token) headers.Authorization = token;
+  if (opts.body && !(opts.body instanceof FormData)) {
+    headers["Content-Type"] = "application/json";
+  }
+  const res = await fetch(url, { ...opts, headers });
+  if (res.status === 401) { clearToken(); showLogin(); throw new Error("Session expired"); }
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || "Request failed");
+  return data;
+};
+
+const toast = (msg) => {
+  let c = document.querySelector(".toast-container");
+  if (!c) { c = document.createElement("div"); c.className = "toast-container"; document.body.appendChild(c); }
+  const t = document.createElement("div");
+  t.className = "toast";
+  t.innerHTML = `<span>${msg}</span>`;
+  c.appendChild(t);
+  setTimeout(() => { t.classList.add("out"); setTimeout(() => t.remove(), 400); }, 2500);
+};
+
+const loginView = document.getElementById("loginView");
+const adminView = document.getElementById("adminView");
+function showLogin() { loginView.classList.remove("hidden"); adminView.classList.add("hidden"); }
+function showAdmin() { loginView.classList.add("hidden"); adminView.classList.remove("hidden"); loadAll(); }
+
+document.getElementById("loginBtn").addEventListener("click", async () => {
+  const username = document.getElementById("loginUser").value.trim();
+  const password = document.getElementById("loginPass").value;
+  try {
+    const res = await fetch("/api/admin/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username, password }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error);
+    setToken(data.token);
+    showAdmin();
+  } catch (e) { toast(e.message || "Login failed"); }
+});
+
+document.getElementById("logoutBtn").addEventListener("click", () => { clearToken(); showLogin(); });
+
+document.querySelectorAll(".tab-btn").forEach((b) =>
+  b.addEventListener("click", () => {
+    document.querySelectorAll(".tab-btn").forEach((x) => x.classList.remove("active"));
+    document.querySelectorAll(".panel").forEach((x) => x.classList.remove("active"));
+    b.classList.add("active");
+    document.getElementById("panel-" + b.dataset.tab).classList.add("active");
+    if (b.dataset.tab === "messages") loadMessages();
+  })
+);
+
+// ---------- IMAGE UPLOAD ----------
+let uploadedImages = [];
+const uploadZone = document.getElementById("uploadZone");
+const fileInput = document.getElementById("fileInput");
+const previewGrid = document.getElementById("previewGrid");
+
+uploadZone.addEventListener("click", () => fileInput.click());
+uploadZone.addEventListener("dragover", (e) => { e.preventDefault(); uploadZone.classList.add("drag"); });
+uploadZone.addEventListener("dragleave", () => uploadZone.classList.remove("drag"));
+uploadZone.addEventListener("drop", (e) => { e.preventDefault(); uploadZone.classList.remove("drag"); handleFiles(e.dataTransfer.files); });
+fileInput.addEventListener("change", (e) => handleFiles(e.target.files));
+
+async function handleFiles(files) {
+  const fd = new FormData();
+  Array.from(files).forEach((f) => fd.append("images", f));
+  try {
+    const data = await api("/api/admin/upload", { method: "POST", body: fd });
+    uploadedImages = [...uploadedImages, ...data.urls];
+    renderPreviews();
+    toast(`${data.urls.length} image(s) uploaded`);
+  } catch (e) { toast(e.message || "Upload failed"); }
+}
+
+function renderPreviews() {
+  previewGrid.innerHTML = uploadedImages.map((u, i) => `
+    <div class="preview-item">
+      <img src="${u}" alt="preview" />
+      <button type="button" onclick="removeImage(${i})" style="position:absolute;top:-6px;right:-6px;background:#c0392b;color:#fff;border:none;border-radius:50%;width:22px;height:22px;cursor:pointer;font-size:12px;line-height:1">×</button>
+    </div>
+  `).join("");
+}
+window.removeImage = (i) => { uploadedImages.splice(i, 1); renderPreviews(); };
+
+document.getElementById("productForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if (!uploadedImages.length) { toast("Please upload at least one image"); return; }
+  const payload = {
+    id: document.getElementById("pId").value || undefined,
+    name: document.getElementById("pName").value.trim(),
+    category: document.getElementById("pCategory").value,
+    price: document.getElementById("pPrice").value,
+    oldPrice: document.getElementById("pOldPrice").value || null,
+    badge: document.getElementById("pBadge").value || null,
+    colors: document.getElementById("pColors").value,
+    sizes: document.getElementById("pSizes").value,
+    description: document.getElementById("pDescription").value.trim(),
+    images: uploadedImages,
+    isNew: true,
+  };
+  try {
+    await api("/api/admin/products", { method: "POST", body: JSON.stringify(payload) });
+    toast("Product saved ✓");
+    resetForm();
+    loadProducts();
+    loadStats();
+  } catch (err) { toast(err.message); }
+});
+
+function resetForm() {
+  document.getElementById("productForm").reset();
+  document.getElementById("pId").value = "";
+  uploadedImages = [];
+  renderPreviews();
+}
+document.getElementById("resetFormBtn").addEventListener("click", resetForm);
+
+window.editProduct = async (id) => {
+  const res = await fetch("/api/products");
+  const all = await res.json();
+  const p = all.find((x) => x.id === id);
+  if (!p) return;
+  document.getElementById("pId").value = p.id;
+  document.getElementById("pName").value = p.name;
+  document.getElementById("pCategory").value = p.category;
+  document.getElementById("pPrice").value = p.price;
+  document.getElementById("pOldPrice").value = p.oldPrice || "";
+  document.getElementById("pBadge").value = p.badge || "";
+  document.getElementById("pColors").value = (p.colors || []).join(", ");
+  document.getElementById("pSizes").value = (p.sizes || []).join(", ");
+  document.getElementById("pDescription").value = p.description || "";
+  uploadedImages = [...(p.images || [])];
+  renderPreviews();
+  window.scrollTo({ top: 0, behavior: "smooth" });
+};
+
+async function loadStats() {
+  try {
+    const s = await api("/api/admin/stats");
+    document.getElementById("statsGrid").innerHTML = `
+      <div class="stat"><strong>${s.orders}</strong><span>Total Orders</span></div>
+      <div class="stat"><strong>${s.pending}</strong><span>Pending</span></div>
+      <div class="stat"><strong>₦${(s.revenue||0).toLocaleString()}</strong><span>Revenue</span></div>
+      <div class="stat"><strong>${s.products}</strong><span>Products</span></div>
+    `;
+  } catch (e) {}
+}
+
+async function loadProducts() {
+  const res = await fetch("/api/products");
+  const all = await res.json();
+  const custom = all.filter((p) => p.id.startsWith("custom-"));
+  const listEl = document.getElementById("adminProductList");
+  if (!custom.length) {
+    listEl.innerHTML = `<p style="color:#8a8378;font-size:0.85rem">No uploaded products yet. Add your first one above.</p>`;
+    return;
+  }
+  listEl.innerHTML = custom.map((p) => `
+    <div class="product-row">
+      <img src="${p.images[0] || ''}" alt="${p.name}" />
+      <div class="info">
+        <h4>${p.name}</h4>
+        <span>${p.category} · ₦${Number(p.price).toLocaleString()}</span>
+      </div>
+      <button class="btn btn-sm btn-dark" onclick="editProduct('${p.id}')">Edit</button>
+      <button class="btn btn-danger" onclick="deleteProduct('${p.id}')">Delete</button>
+    </div>
+  `).join("");
+}
+
+window.deleteProduct = async (id) => {
+  if (!confirm("Delete this product?")) return;
+  try {
+    await api(`/api/admin/products/${id}`, { method: "DELETE" });
+    toast("Deleted");
+    loadProducts();
+    loadStats();
+  } catch (e) { toast(e.message); }
+};
+
+async function loadOrders() {
+  try {
+    const orders = await api("/api/admin/orders");
+    const body = document.getElementById("ordersBody");
+    if (!orders.length) {
+      body.innerHTML = `<tr><td colspan="7" style="text-align:center;color:#8a8378;padding:2rem">No orders yet</td></tr>`;
+      return;
+    }
+    body.innerHTML = orders.map((o) => `
+      <tr>
+        <td><strong>${o.code}</strong></td>
+        <td>${o.customer.fullName}<br><span style="color:#8a8378;font-size:0.72rem">${o.customer.phone}</span></td>
+        <td>₦${Number(o.total).toLocaleString()}</td>
+        <td>${o.payment === "whatsapp" ? "WhatsApp" : "Paystack"}</td>
+        <td><span class="status-pill status-${o.status}">${o.status}</span></td>
+        <td>${new Date(o.createdAt).toLocaleDateString()}</td>
+        <td><button class="btn btn-sm btn-dark" onclick="openOrder('${o.code}')">Manage</button></td>
+      </tr>
+    `).join("");
+  } catch (e) {}
+}
+
+const STATUSES = ["Pending", "Confirmed", "Processing", "Shipped", "Delivered", "Cancelled"];
+let currentOrder = null;
+
+window.openOrder = async (code) => {
+  const orders = await api("/api/admin/orders");
+  const o = orders.find((x) => x.code === code);
+  if (!o) return;
+  currentOrder = o;
+  document.getElementById("omTitle").textContent = "Order " + o.code;
+  const c = o.customer;
+  document.getElementById("omBody").innerHTML = `
+    <div style="font-size:0.85rem;color:#5a544b;margin-bottom:1rem;line-height:1.7">
+      <strong>${c.fullName}</strong><br>
+      ${c.phone} · ${c.email}<br>
+      ${c.address}, ${c.city}, ${c.state}${c.notes ? "<br><em>Notes: " + c.notes + "</em>" : ""}
+    </div>
+    <div style="background:#f7f3ec;border-radius:10px;padding:1rem;margin-bottom:1rem">
+      ${o.items.map(i => `<div style="display:flex;justify-content:space-between;padding:0.3rem 0;font-size:0.85rem"><span>${i.name}${i.size ? " · " + i.size : ""}${i.color ? " · " + i.color : ""} × ${i.qty}</span><span>₦${Number(i.price * i.qty).toLocaleString()}</span></div>`).join("")}
+      <div style="border-top:1px solid #ede6da;margin-top:0.5rem;padding-top:0.5rem;display:flex;justify-content:space-between;font-weight:700"><span>Total</span><span>₦${Number(o.total).toLocaleString()}</span></div>
+    </div>
+    <label style="display:block;font-size:0.78rem;font-weight:600;color:#5a544b;margin-bottom:0.35rem">Status</label>
+    <select id="omStatus" style="width:100%;padding:0.7rem;border-radius:10px;border:1.5px solid #ede6da;background:#f7f3ec;font-family:inherit;font-size:0.9rem;margin-bottom:1rem">
+      ${STATUSES.map(s => `<option value="${s}" ${s === o.status ? "selected" : ""}>${s}</option>`).join("")}
+    </select>
+    <label style="display:block;font-size:0.78rem;font-weight:600;color:#5a544b;margin-bottom:0.35rem">Note to customer (optional)</label>
+    <textarea id="omNote" style="width:100%;padding:0.7rem;border-radius:10px;border:1.5px solid #ede6da;background:#f7f3ec;font-family:inherit;font-size:0.9rem;min-height:70px;margin-bottom:1rem" placeholder="e.g. Shipped via DHL — arriving Thursday">${o.note || ""}</textarea>
+    <button class="btn btn-gold" style="width:100%" id="omSave">Save Changes</button>
+  `;
+  document.getElementById("omSave").addEventListener("click", async () => {
+    const status = document.getElementById("omStatus").value;
+    const note = document.getElementById("omNote").value;
+    try {
+      await api(`/api/admin/orders/${code}`, {
+        method: "PATCH",
+        body: JSON.stringify({ status, note }),
+      });
+      toast("Order updated ✓");
+      document.getElementById("orderModal").classList.remove("open");
+      loadOrders();
+      loadStats();
+    } catch (e) { toast(e.message); }
+  });
+  document.getElementById("orderModal").classList.add("open");
+};
+
+document.getElementById("omClose").addEventListener("click", () => {
+  document.getElementById("orderModal").classList.remove("open");
+});
+document.getElementById("orderModal").addEventListener("click", (e) => {
+  if (e.target.id === "orderModal") document.getElementById("orderModal").classList.remove("open");
+});
+
+async function loadMessages() {
+  try {
+    const msgs = await api("/api/admin/messages");
+    const el = document.getElementById("messagesList");
+    if (!msgs.length) { el.innerHTML = `<p style="color:#8a8378;font-size:0.85rem">No messages yet.</p>`; return; }
+    el.innerHTML = msgs.reverse().map(m => `
+      <div style="background:#f7f3ec;border-radius:10px;padding:1rem">
+        <div style="display:flex;justify-content:space-between;margin-bottom:0.35rem">
+          <strong>${m.name}</strong>
+          <span style="font-size:0.72rem;color:#8a8378">${new Date(m.at).toLocaleString()}</span>
+        </div>
+        <div style="font-size:0.78rem;color:#8a6d2b;margin-bottom:0.5rem">${m.email}</div>
+        <div style="font-size:0.85rem;color:#5a544b">${m.message}</div>
+      </div>
+    `).join("");
+  } catch (e) {}
+}
+
+async function loadAll() { loadStats(); loadProducts(); loadOrders(); }
+
+if (getToken()) showAdmin(); else showLogin();
