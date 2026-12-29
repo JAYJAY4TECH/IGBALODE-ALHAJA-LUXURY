@@ -211,6 +211,9 @@
       return;
     }
     grid.innerHTML = list.map(UI.productCard).join("");
+    grid.classList.remove("stagger");
+    void grid.offsetWidth;
+    grid.classList.add("stagger");
     UI.observeReveals();
   }
 

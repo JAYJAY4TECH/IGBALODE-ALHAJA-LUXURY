@@ -228,7 +228,7 @@ const UI = {
   },
 
   observeReveals() {
-    const els = document.querySelectorAll(".reveal");
+    const els = document.querySelectorAll(".reveal, .stagger");
     if (!("IntersectionObserver" in window)) {
       els.forEach((e) => e.classList.add("in"));
       return;
@@ -289,6 +289,8 @@ const UI = {
       const wishBtn = e.target.closest(".wishlist-btn");
       if (wishBtn) {
         e.preventDefault();
+        wishBtn.classList.add("pressed");
+        setTimeout(() => wishBtn.classList.remove("pressed"), 140);
         const id = wishBtn.dataset.id;
         const product = window.__PRODUCTS?.find((p) => p.id === id);
         if (!product) return;
@@ -304,6 +306,8 @@ const UI = {
       const addBtn = e.target.closest(".add-to-cart-btn");
       if (addBtn) {
         e.preventDefault();
+        addBtn.classList.add("pressed");
+        setTimeout(() => addBtn.classList.remove("pressed"), 140);
         const id = addBtn.dataset.id;
         const product = window.__PRODUCTS?.find((p) => p.id === id);
         if (!product) return;

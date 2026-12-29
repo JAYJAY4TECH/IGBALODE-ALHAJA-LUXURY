@@ -36,6 +36,7 @@
       </a>`
     )
     .join("");
+  document.getElementById("categories").classList.add("stagger");
 
   UI.observeReveals();
 
