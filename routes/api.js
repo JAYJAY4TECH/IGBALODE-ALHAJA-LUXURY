@@ -5,6 +5,7 @@ const path = require("path");
 const os = require("os");
 const multer = require("multer");
 const crypto = require("crypto");
+const nodemailer = require("nodemailer");
 const sampleProducts = require("../data/products");
 
 // ---------- Storage paths ----------
@@ -39,6 +40,19 @@ if (IS_VERCEL) {
 }
 
 // ---------- Helpers ----------
+let mailer = null;
+function getMailer() {
+  if (mailer) return mailer;
+  const user = process.env.EMAIL_USER;
+  const pass = process.env.EMAIL_APP_PASSWORD;
+  if (!user || !pass) return null;
+  mailer = nodemailer.createTransport({
+    service: "gmail",
+    auth: { user, pass },
+  });
+  return mailer;
+}
+
 const readJSON = (file, fallback = []) => {
   try {
     const value = JSON.parse(fs.readFileSync(file, "utf8") || "[]");
@@ -150,18 +164,57 @@ router.post("/newsletter", (req, res) => {
   res.json({ ok: true, message: "Welcome to the luxury circle." });
 });
 
-router.post("/contact", (req, res) => {
+router.post("/contact", async (req, res) => {
   const body = req.body || {};
   const name = typeof body.name === "string" ? body.name.trim() : "";
   const email = typeof body.email === "string" ? body.email.trim() : "";
   const message = typeof body.message === "string" ? body.message.trim() : "";
   if (!name || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !message)
     return res.status(400).json({ error: "All fields required" });
-  const msgs = readJSON(MSGS_JSON, []);
-  msgs.push({ name, email, message, at: new Date().toISOString() });
-  writeJSON(MSGS_JSON, msgs);
+
+  const at = new Date().toISOString();
+  let saved = false;
+  try {
+    const msgs = readJSON(MSGS_JSON, []);
+    msgs.push({ name, email, message, at });
+    writeJSON(MSGS_JSON, msgs);
+    saved = true;
+  } catch (err) {
+    console.error("Contact backup save failed:", err);
+  }
+
+  const transport = getMailer();
+  let delivered = false;
+  if (!transport) {
+    console.log("SMTP not configured — saved to messages.json only");
+  } else {
+    const escapeHtml = (value) => value.replace(/[&<>"']/g, (char) => ({
+      "&": "&amp;",
+      "<": "&lt;",
+      ">": "&gt;",
+      '"': "&quot;",
+      "'": "&#39;",
+    })[char]);
+    try {
+      await transport.sendMail({
+        from: `"${process.env.EMAIL_FROM_NAME || "IGBALODE ALHAJA"}" <${process.env.EMAIL_USER}>`,
+        to: process.env.EMAIL_TO || process.env.EMAIL_USER,
+        replyTo: email,
+        subject: `New enquiry from ${name} — IGBALODE ALHAJA`,
+        text: `Name: ${name}\nEmail: ${email}\nMessage: ${message}\nTimestamp: ${at}`,
+        html: `<div style="font-family:Arial,sans-serif;color:#24211c;line-height:1.6;max-width:640px;margin:0 auto;padding:24px;border:1px solid #eee8db;border-radius:8px"><h2 style="margin:0 0 20px;color:#a77e2f;border-bottom:2px solid #c9a24b;padding-bottom:12px">New website enquiry</h2><p><strong>Name:</strong> ${escapeHtml(name)}</p><p><strong>Email:</strong> ${escapeHtml(email)}</p><p><strong>Message:</strong><br>${escapeHtml(message).replace(/\r?\n/g, "<br>")}</p><p style="color:#777;font-size:12px;margin-top:24px">Received: ${escapeHtml(at)}</p></div>`,
+      });
+      delivered = true;
+    } catch (err) {
+      console.error("Contact email delivery failed:", err);
+    }
+  }
+
+  if (!saved && !delivered)
+    return res.status(500).json({ error: "Could not save or send your message" });
+
   console.log("✉️ Contact:", { name, email });
-  res.json({ ok: true, message: "Thank you — we'll be in touch." });
+  return res.json({ ok: true, message: "Thank you — we'll be in touch." });
 });
 
 // ---------- Orders ----------

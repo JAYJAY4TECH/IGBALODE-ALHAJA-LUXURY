@@ -30,6 +30,7 @@ const UI = {
       { href: "/shop.html", label: "Shop" },
       { href: "/about.html", label: "About Us" },
       { href: "/contact.html", label: "Contact" },
+      { href: "/track.html", label: "Track Order" },
     ];
     const linkHtml = links
       .map((l) => `<a href="${l.href}" class="${active === l.label ? "active" : ""}">${l.label}</a>`)
@@ -38,10 +39,8 @@ const UI = {
     const nav = `
       <div class="announcement">
         <div class="announcement-track">
-          <span>✦ Free delivery on orders over ₦150,000</span>
           <span>✦ Elegance redefined, Pure sophistication</span>
           <span>✦ New luxury arrivals — shop now</span>
-          <span>✦ Free delivery on orders over ₦150,000</span>
           <span>✦ Elegance redefined, Pure sophistication</span>
           <span>✦ New luxury arrivals — shop now</span>
         </div>

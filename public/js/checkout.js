@@ -63,15 +63,29 @@
     return valid;
   }
 
-  document.getElementById("checkoutForm").addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const form = e.target;
+  function validateForm(form) {
     const fields = form.querySelectorAll(".form-field");
     let allValid = true;
-    fields.forEach((f) => { if (!validateField(f)) allValid = false; });
+    fields.forEach((field) => { if (!validateField(field)) allValid = false; });
+    return allValid;
+  }
 
-    if (!allValid) { UI.toast("Please check the highlighted fields"); return; }
+  const form = document.getElementById("checkoutForm");
+  const paymentStep = document.getElementById("paymentStep");
+  const continueBtn = document.getElementById("continueBtn");
+  const confirmBtn = document.getElementById("confirmBtn");
 
+  form.addEventListener("submit", (e) => {
+    e.preventDefault();
+    if (!validateForm(form)) { UI.toast("Please check the highlighted fields"); return; }
+
+    paymentStep.classList.remove("hidden");
+    requestAnimationFrame(() => paymentStep.classList.add("in"));
+    continueBtn.style.display = "none";
+    confirmBtn.style.display = "inline-flex";
+  });
+
+  async function placeOrder(payment) {
     const data = {
       fullName: form.fullName.value.trim(),
       phone: form.phone.value.trim(),
@@ -80,7 +94,7 @@
       city: form.city.value.trim(),
       address: form.address.value.trim(),
       notes: form.notes.value.trim(),
-      payment: form.payment.value,
+      payment,
     };
 
     const cart = Store.getCart();
@@ -177,6 +191,21 @@
         if (!res.ok) throw new Error(json.error || "Payment error");
         window.location.href = json.authorization_url;
       } catch (err) { UI.toast(err.message || "Payment gateway unavailable"); }
+    }
+  }
+
+  confirmBtn.addEventListener("click", async () => {
+    if (confirmBtn.disabled) return;
+
+    const selectedPayment = form.querySelector('input[name="payment"]:checked');
+    if (!selectedPayment) { UI.toast("Please choose a payment method"); return; }
+    if (!validateForm(form)) { UI.toast("Please check the highlighted fields"); return; }
+
+    confirmBtn.disabled = true;
+    try {
+      await placeOrder(selectedPayment.value);
+    } finally {
+      confirmBtn.disabled = false;
     }
   });
 

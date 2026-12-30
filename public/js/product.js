@@ -146,7 +146,7 @@
     window.location.href = "/checkout.html";
   });
 
-  // Related
+  
   const related = all.filter((p) => p.category === product.category && p.id !== product.id).slice(0, 4);
   const relatedFallback = all.filter((p) => p.id !== product.id).slice(0, 4);
   const relatedList = related.length ? related : relatedFallback;
