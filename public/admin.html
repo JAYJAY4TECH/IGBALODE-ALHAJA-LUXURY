@@ -144,17 +144,21 @@
       <label>Password</label>
       <input type="password" id="loginPass" placeholder="••••••••" autocomplete="current-password" />
     </div>
+    <p id="loginError" role="alert" style="display:none;color:#c0392b;font-size:0.78rem;margin:-0.25rem 0 0.75rem"></p>
     <button class="btn btn-gold" style="width:100%" id="loginBtn">Sign In</button>
     <button type="button" id="forgotPasswordBtn" style="display:block;margin:1rem auto 0;background:none;border:none;color:#8a6d2b;font-size:0.78rem;font-weight:600;cursor:pointer;min-height:44px">Forgot Password?</button>
     <div id="forgotPasswordPanel" class="hidden" style="margin-top:1rem">
-      <label>Username or Business Email</label>
-      <input type="text" id="resetIdentity" autocomplete="username" />
+      <label>Business Email</label>
+      <input type="email" id="resetIdentity" autocomplete="email" />
+      <p id="resetEmailError" role="alert" style="display:none;color:#c0392b;font-size:0.78rem;margin-top:0.5rem"></p>
       <button type="button" class="btn btn-dark" style="width:100%;margin-top:0.75rem" id="sendResetCodeBtn">Send Reset Code</button>
       <div id="resetCodeFields" class="hidden" style="margin-top:1rem">
         <label>6-Digit Code</label>
         <input type="text" id="resetCode" inputmode="numeric" maxlength="6" />
+        <p id="resetCodeError" role="alert" style="display:none;color:#c0392b;font-size:0.78rem;margin-top:0.5rem"></p>
         <label style="margin-top:0.75rem">New Password</label>
-        <input type="password" id="resetNewPassword" autocomplete="new-password" minlength="8" />
+        <input type="password" id="resetNewPassword" autocomplete="new-password" minlength="6" />
+        <p id="resetPasswordError" role="alert" style="display:none;color:#c0392b;font-size:0.78rem;margin-top:0.5rem"></p>
         <button type="button" class="btn btn-gold" style="width:100%;margin-top:0.75rem" id="resetPasswordBtn">Reset Password</button>
       </div>
     </div>

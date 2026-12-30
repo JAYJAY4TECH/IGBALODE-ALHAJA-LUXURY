@@ -282,8 +282,8 @@ router.get("/config", (req, res) => {
     businessName: "IGBALODE ALHAJA LUXURY WEARS",
     brandTag: "Elegance redefined, Pure sophistication",
     slogan: "Elegance redefined, Pure sophistication",
-    whatsapp: String(process.env.WHATSAPP_NUMBER || "2348140361307").replace(/\D/g, ""),
-    whatsappList: ["2348140361307"],
+    whatsapp: String(process.env.WHATSAPP_NUMBER || "2348075309913").replace(/\D/g, ""),
+    whatsappList: ["2348075309913"],
     phone: process.env.PHONE || "+2348075309913, +2348131989317",
     phoneList: (process.env.PHONE || "+2348075309913, +2348131989317")
       .split(",")
@@ -505,29 +505,38 @@ router.get("/orders/track/:code", async (req, res) => {
 
 router.post("/admin/login", async (req, res) => {
   const { username, password } = req.body || {};
-  const record = await getAdminRecord();
-  const ok = record
-    ? username === (record.username || process.env.ADMIN_USERNAME || "admin") &&
-      verifyPassword(password, record.passwordHash)
-    : username === (process.env.ADMIN_USERNAME || "admin") &&
-      password === (process.env.ADMIN_PASSWORD || "igbalode2025");
-  if (!ok) return res.status(401).json({ error: "Invalid credentials" });
-  const token = "Basic " + Buffer.from(`${username}:${password}`).toString("base64");
-  res.json({ ok: true, token });
+  try {
+    const record = await getAdminRecord();
+    const expectedUsername = record?.username || process.env.ADMIN_USERNAME || "admin";
+    if (username !== expectedUsername) {
+      return res.status(401).json({ error: "Invalid credentials" });
+    }
+    const ok = record
+      ? verifyPassword(password, record.passwordHash)
+      : password === (process.env.ADMIN_PASSWORD || "igbalode2025");
+    if (!ok) return res.status(401).json({ error: "Incorrect password" });
+    const token = "Basic " + Buffer.from(`${username}:${password}`).toString("base64");
+    return res.json({ ok: true, token });
+  } catch (err) {
+    console.error("Admin login failed:", err);
+    return res.status(500).json({ error: "Invalid credentials" });
+  }
 });
 
 router.post("/admin/forgot-password", async (req, res) => {
-  const identity = typeof req.body?.identity === "string" ? req.body.identity.trim() : "";
-  const db = await getDb();
-  if (!identity || !db) {
-    return res.status(400).json({ error: "Password reset is unavailable" });
-  }
-  const record = await getAdminRecord();
-  const username = record?.username || process.env.ADMIN_USERNAME || "admin";
+  const email = typeof req.body?.email === "string" ? req.body.email.trim() : "";
   const businessEmail = process.env.EMAIL_TO || process.env.EMAIL_USER || "igbalodealhajawears1@gmail.com";
-  if (identity !== username && identity !== businessEmail) {
-    return res.status(404).json({ error: "Account not found" });
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.toLowerCase() !== businessEmail.toLowerCase()) {
+    return res.status(404).json({ error: "Email not registered" });
   }
+  let db;
+  try {
+    db = await getDb();
+  } catch (err) {
+    console.error("Password reset database unavailable:", err);
+    return res.status(503).json({ error: "Password reset is unavailable" });
+  }
+  if (!db) return res.status(503).json({ error: "Password reset is unavailable" });
   const code = String(crypto.randomInt(0, 1000000)).padStart(6, "0");
   const codeHash = crypto.createHash("sha256").update(code).digest("hex");
   await db.collection("admin_reset").deleteMany({ email: businessEmail });
@@ -559,26 +568,34 @@ router.post("/admin/forgot-password", async (req, res) => {
 router.post("/admin/reset-password", async (req, res) => {
   const code = typeof req.body?.code === "string" ? req.body.code.trim() : "";
   const password = typeof req.body?.password === "string" ? req.body.password : "";
-  if (!/^\d{6}$/.test(code) || password.length < 8) {
-    return res.status(400).json({ error: "Enter a valid 6-digit code and a password of at least 8 characters" });
+  if (!/^\d{6}$/.test(code)) {
+    return res.status(400).json({ error: "Incorrect code" });
   }
-  const db = await getDb();
-  if (!db) return res.status(503).json({ error: "Password reset storage is unavailable" });
-  const codeHash = crypto.createHash("sha256").update(code).digest("hex");
-  const reset = await db.collection("admin_reset").findOne({ codeHash, used: false });
-  if (!reset) return res.status(400).json({ error: "Invalid reset code" });
-  if (new Date(reset.expiresAt).getTime() < Date.now()) {
-    return res.status(400).json({ error: "Reset code has expired" });
+  if (password.length < 6) {
+    return res.status(400).json({ error: "Password must be at least 6 characters" });
   }
-  const record = await getAdminRecord();
-  const username = record?.username || process.env.ADMIN_USERNAME || "admin";
-  await db.collection("admin").updateOne(
-    { key: "credentials" },
-    { $set: { key: "credentials", username, passwordHash: hashPassword(password), updatedAt: new Date() } },
-    { upsert: true }
-  );
-  await db.collection("admin_reset").updateOne({ _id: reset._id }, { $set: { used: true } });
-  res.json({ ok: true, message: "Password reset successfully" });
+  try {
+    const db = await getDb();
+    if (!db) return res.status(503).json({ error: "Password reset storage is unavailable" });
+    const codeHash = crypto.createHash("sha256").update(code).digest("hex");
+    const reset = await db.collection("admin_reset").findOne({ codeHash });
+    if (!reset || reset.used) return res.status(400).json({ error: "Incorrect code" });
+    if (new Date(reset.expiresAt).getTime() < Date.now()) {
+      return res.status(400).json({ error: "Reset code has expired" });
+    }
+    const record = await getAdminRecord();
+    const username = record?.username || process.env.ADMIN_USERNAME || "admin";
+    await db.collection("admin").updateOne(
+      { key: "credentials" },
+      { $set: { key: "credentials", username, passwordHash: hashPassword(password), updatedAt: new Date() } },
+      { upsert: true }
+    );
+    await db.collection("admin_reset").updateOne({ _id: reset._id }, { $set: { used: true } });
+    return res.json({ ok: true, message: "Password reset successfully" });
+  } catch (err) {
+    console.error("Admin password reset failed:", err);
+    return res.status(500).json({ error: "Password reset is unavailable" });
+  }
 });
 
 router.get("/admin/stats", adminAuth, async (req, res) => {

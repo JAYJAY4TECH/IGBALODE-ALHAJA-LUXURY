@@ -33,9 +33,25 @@ const adminView = document.getElementById("adminView");
 function showLogin() { loginView.classList.remove("hidden"); adminView.classList.add("hidden"); }
 function showAdmin() { loginView.classList.add("hidden"); adminView.classList.remove("hidden"); loadAll(); }
 
+function setInlineError(id, message) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.textContent = message || "";
+  el.style.display = message ? "block" : "none";
+}
+
+function clearInlineError(id) {
+  setInlineError(id, "");
+}
+
 document.getElementById("loginBtn").addEventListener("click", async () => {
   const username = document.getElementById("loginUser").value.trim();
   const password = document.getElementById("loginPass").value;
+  clearInlineError("loginError");
+  if (!username || !password) {
+    setInlineError("loginError", "Invalid credentials");
+    return;
+  }
   try {
     const res = await fetch(`${window.CONFIG.apiBase}/api/admin/login`, {
       method: "POST",
@@ -43,37 +59,52 @@ document.getElementById("loginBtn").addEventListener("click", async () => {
       body: JSON.stringify({ username, password }),
     });
     const data = await res.json();
-    if (!res.ok) throw new Error(data.error);
+    if (!res.ok) throw new Error(data.error || "Invalid credentials");
     setToken(data.token);
     showAdmin();
-  } catch (e) { toast(e.message || "Login failed"); }
+  } catch (e) {
+    setInlineError("loginError", e.message || "Invalid credentials");
+  }
 });
+
+document.getElementById("loginUser").addEventListener("input", () => clearInlineError("loginError"));
+document.getElementById("loginPass").addEventListener("input", () => clearInlineError("loginError"));
 
 document.getElementById("forgotPasswordBtn").addEventListener("click", () => {
   document.getElementById("forgotPasswordPanel").classList.toggle("hidden");
 });
 
 document.getElementById("sendResetCodeBtn").addEventListener("click", async () => {
-  const identity = document.getElementById("resetIdentity").value.trim();
-  if (!identity) { toast("Enter your username or business email"); return; }
+  const email = document.getElementById("resetIdentity").value.trim();
+  clearInlineError("resetEmailError");
+  if (!email) { setInlineError("resetEmailError", "Email not registered"); return; }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    setInlineError("resetEmailError", "Email not registered");
+    return;
+  }
   try {
     const res = await fetch(`${window.CONFIG.apiBase}/api/admin/forgot-password`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ identity }),
+      body: JSON.stringify({ email }),
     });
     const data = await res.json();
-    if (!res.ok) throw new Error(data.error || "Could not send reset code");
+    if (!res.ok) throw new Error(data.error || "Email not registered");
     document.getElementById("resetCodeFields").classList.remove("hidden");
-    toast("Reset code sent");
-  } catch (e) { toast(e.message || "Could not send reset code"); }
+  } catch (e) { setInlineError("resetEmailError", e.message || "Email not registered"); }
 });
+
+document.getElementById("resetIdentity").addEventListener("input", () => clearInlineError("resetEmailError"));
+document.getElementById("resetCode").addEventListener("input", () => clearInlineError("resetCodeError"));
+document.getElementById("resetNewPassword").addEventListener("input", () => clearInlineError("resetPasswordError"));
 
 document.getElementById("resetPasswordBtn").addEventListener("click", async () => {
   const code = document.getElementById("resetCode").value.trim();
   const password = document.getElementById("resetNewPassword").value;
-  if (!/^\d{6}$/.test(code)) { toast("Enter the 6-digit code"); return; }
-  if (password.length < 8) { toast("Password must be at least 8 characters"); return; }
+  clearInlineError("resetCodeError");
+  clearInlineError("resetPasswordError");
+  if (!/^\d{6}$/.test(code)) { setInlineError("resetCodeError", "Incorrect code"); return; }
+  if (password.length < 6) { setInlineError("resetPasswordError", "Password must be at least 6 characters"); return; }
   try {
     const res = await fetch(`${window.CONFIG.apiBase}/api/admin/reset-password`, {
       method: "POST",
@@ -81,12 +112,18 @@ document.getElementById("resetPasswordBtn").addEventListener("click", async () =
       body: JSON.stringify({ code, password }),
     });
     const data = await res.json();
-    if (!res.ok) throw new Error(data.error || "Password reset failed");
+    if (!res.ok) throw new Error(data.error || "Incorrect code");
     document.getElementById("resetCode").value = "";
     document.getElementById("resetNewPassword").value = "";
     document.getElementById("resetCodeFields").classList.add("hidden");
-    toast("Password reset successfully");
-  } catch (e) { toast(e.message || "Password reset failed"); }
+    setInlineError("resetCodeError", "");
+    setInlineError("resetPasswordError", "");
+  } catch (e) {
+    const message = e.message || "Incorrect code";
+    if (/expired/i.test(message)) setInlineError("resetCodeError", "Code expired");
+    else if (/at least 6/i.test(message)) setInlineError("resetPasswordError", "Password must be at least 6 characters");
+    else setInlineError("resetCodeError", message === "Invalid reset code" ? "Incorrect code" : message);
+  }
 });
 
 document.getElementById("logoutBtn").addEventListener("click", () => { clearToken(); showLogin(); });
