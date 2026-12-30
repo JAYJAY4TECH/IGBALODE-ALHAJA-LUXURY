@@ -99,7 +99,9 @@ function getMailer() {
   const pass = process.env.EMAIL_APP_PASSWORD;
   if (!user || !pass) return null;
   mailer = nodemailer.createTransport({
-    service: "gmail",
+    host: "smtp.gmail.com",
+    port: 465,
+    secure: true,
     auth: { user, pass },
   });
   return mailer;
@@ -177,7 +179,7 @@ router.get("/config", (req, res) => {
       .split(",")
       .map((number) => number.trim())
       .filter(Boolean),
-    email: process.env.EMAIL || "hello@igbalodealhaja.com",
+    email: process.env.EMAIL || "igbalodealhajawears1@gmail.com",
     instagram: process.env.INSTAGRAM || "https://www.instagram.com/igbalode_alhaja1?cnvx=MWZ6cDd5cncydGI4bw==",
     facebook: process.env.FACEBOOK || "https://www.facebook.com/igbalodealhaja",
     tiktok: process.env.TIKTOK || "https://www.tiktok.com/@igbalode.alhaja1?_r=1&_t=ZS-9Cbjk1Yg4ka",
@@ -253,7 +255,7 @@ router.post("/contact", async (req, res) => {
     })[char]);
     try {
       await transport.sendMail({
-        from: `"${process.env.EMAIL_FROM_NAME || "IGBALODE ALHAJA"}" <${process.env.EMAIL_USER}>`,
+        from: `"IGBALODE ALHAJA LUXURY WEARS" <${process.env.EMAIL_USER}>`,
         to: process.env.EMAIL_TO || process.env.EMAIL_USER,
         replyTo: email,
         subject: `New enquiry from ${name} — IGBALODE ALHAJA`,

@@ -23,7 +23,7 @@
     search: "",
     categories: initialCategory ? [initialCategory] : [],
     price: "all",
-    sort: "newest",
+    sort: "popularity",
   };
 
   // --- Categories list ---
@@ -65,29 +65,38 @@
     state.search = "";
     state.categories = [];
     state.price = "all";
-    state.sort = "newest";
+    state.sort = "popularity";
     document.getElementById("searchInput").value = "";
     document.querySelectorAll("#categoryFilters input").forEach((i) => (i.checked = false));
     document.querySelector('input[name="price"][value="all"]').checked = true;
-    document.getElementById("sortSelect").value = "newest";
+    document.getElementById("sortSelect").value = "popularity";
     render();
   });
 
   // Mobile filter toggle
   const filters = document.getElementById("filters");
-  document.getElementById("mobileFilterBtn").addEventListener("click", () => {
+  const openFilters = () => {
     filters.classList.add("mobile-open");
+    document.body.classList.add("filters-open");
+  };
+  const closeFilters = () => {
+    filters.classList.remove("mobile-open");
+    document.body.classList.remove("filters-open");
+  };
+  document.getElementById("mobileFilterBtn").addEventListener("click", () => {
+    openFilters();
   });
   document.getElementById("closeFilters").addEventListener("click", () => {
-    filters.classList.remove("mobile-open");
+    closeFilters();
   });
+  document.getElementById("filtersDone").addEventListener("click", closeFilters);
   document.addEventListener("click", (e) => {
     if (
       filters.classList.contains("mobile-open") &&
       !filters.contains(e.target) &&
       e.target.id !== "mobileFilterBtn"
     ) {
-      filters.classList.remove("mobile-open");
+      closeFilters();
     }
   });
 
@@ -242,7 +251,7 @@
     // Sort
     if (state.sort === "price-asc") list.sort((a, b) => a.price - b.price);
     else if (state.sort === "price-desc") list.sort((a, b) => b.price - a.price);
-    else if (state.sort === "newest") list.sort((a, b) => Number(b.isNew) - Number(a.isNew));
+    else if (state.sort === "popularity") list.sort((a, b) => Number(b.popularity || 0) - Number(a.popularity || 0));
     return list;
   }
 

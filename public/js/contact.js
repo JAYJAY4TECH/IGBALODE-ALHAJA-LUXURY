@@ -16,7 +16,7 @@
   };
   document.getElementById("contactInfo").innerHTML = `
     ${phoneList.map((phone, i) => `<div class="contact-item">${Icons.phone}<div><strong>Phone ${i + 1}</strong><a href="tel:+${String(phone).replace(/\D/g, "")}">${formatPhone(phone)}</a></div></div>`).join("")}
-    ${whatsappList.map((number, i) => `<div class="contact-item social-whatsapp">${Icons.whatsapp}<div><strong>WhatsApp ${i + 1}</strong><a href="${c.whatsappLink("Hello, I have a question.", number)}" target="_blank" rel="noopener">${formatPhone(number)}</a></div></div>`).join("")}
+    ${whatsappList.slice(0, 1).map((number) => `<div class="contact-item social-whatsapp">${Icons.whatsapp}<div><strong>WhatsApp</strong><a href="${c.whatsappLink("Hello, I have a question.", number)}" target="_blank" rel="noopener">${formatPhone(number)}</a></div></div>`).join("")}
     <div class="contact-item">
       ${Icons.mail}
       <div><strong>Email</strong><a href="mailto:${c.email}">${c.email}</a></div>

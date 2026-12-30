@@ -161,7 +161,7 @@ const UI = {
               <ul>
                 ${phoneList.map((phone) => `<li><a href="tel:+${String(phone).replace(/\D/g, "")}">${formatPhone(phone)}</a></li>`).join("")}
                 <li><a href="mailto:${c.email}">${c.email}</a></li>
-                ${whatsappList.map((number, i) => `<li><a href="${c.whatsappLink("Hello!", number)}" target="_blank" rel="noopener">WhatsApp ${i + 1}: ${formatPhone(number)}</a></li>`).join("")}
+                ${whatsappList.slice(0, 1).map((number) => `<li><a href="${c.whatsappLink("Hello!", number)}" target="_blank" rel="noopener">WhatsApp: ${formatPhone(number)}</a></li>`).join("")}
                 <li>${c.address}</li>
               </ul>
             </div>

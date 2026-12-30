@@ -9,7 +9,7 @@ const FALLBACK_CONFIG = {
   whatsappList: ["2348140361307"],
   phone: "+2348075309913, +2348131989317",
   phoneList: ["+2348075309913", "+2348131989317"],
-  email: "hello@igbalodealhaja.com",        // PLACEHOLDER
+  email: "igbalodealhajawears1@gmail.com",
   instagram: "https://www.instagram.com/igbalode_alhaja1?cnvx=MWZ6cDd5cncydGI4bw==",
   facebook: "https://www.facebook.com/igbalodealhaja",
   tiktok: "https://www.tiktok.com/@igbalode.alhaja1?_r=1&_t=ZS-9Cbjk1Yg4ka",
