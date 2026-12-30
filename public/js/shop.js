@@ -6,7 +6,7 @@
 
   let products = [];
   try {
-    const res = await fetch("/api/products");
+    const res = await fetch(`${window.CONFIG.apiBase}/api/products`);
     products = await res.json();
     window.__PRODUCTS = products;
   } catch (e) {

@@ -5,7 +5,7 @@
   const grid = document.getElementById("wishlistGrid");
   let products = [];
   try {
-    const response = await fetch("/api/products");
+    const response = await fetch(`${window.CONFIG.apiBase}/api/products`);
     if (!response.ok) throw new Error("Could not load products");
     products = await response.json();
   } catch {

@@ -11,7 +11,7 @@ const api = async (url, opts = {}) => {
   if (opts.body && !(opts.body instanceof FormData)) {
     headers["Content-Type"] = "application/json";
   }
-  const res = await fetch(url, { ...opts, headers });
+  const res = await fetch(`${window.CONFIG.apiBase}${url}`, { ...opts, headers });
   if (res.status === 401) { clearToken(); showLogin(); throw new Error("Session expired"); }
   const data = await res.json();
   if (!res.ok) throw new Error(data.error || "Request failed");
@@ -37,7 +37,7 @@ document.getElementById("loginBtn").addEventListener("click", async () => {
   const username = document.getElementById("loginUser").value.trim();
   const password = document.getElementById("loginPass").value;
   try {
-    const res = await fetch("/api/admin/login", {
+    const res = await fetch(`${window.CONFIG.apiBase}/api/admin/login`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ username, password }),
@@ -128,7 +128,7 @@ function resetForm() {
 document.getElementById("resetFormBtn").addEventListener("click", resetForm);
 
 window.editProduct = async (id) => {
-  const res = await fetch("/api/products");
+  const res = await fetch(`${window.CONFIG.apiBase}/api/products`);
   const all = await res.json();
   const p = all.find((x) => x.id === id);
   if (!p) return;
@@ -159,7 +159,7 @@ async function loadStats() {
 }
 
 async function loadProducts() {
-  const res = await fetch("/api/products");
+  const res = await fetch(`${window.CONFIG.apiBase}/api/products`);
   const all = await res.json();
   const custom = all.filter((p) => p.id.startsWith("custom-"));
   const listEl = document.getElementById("adminProductList");

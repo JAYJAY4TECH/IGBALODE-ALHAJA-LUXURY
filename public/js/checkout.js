@@ -115,7 +115,7 @@
     // Save order server-side first
     let orderCode = null;
     try {
-      const res = await fetch("/api/orders", {
+      const res = await fetch(`${window.CONFIG.apiBase}/api/orders`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -182,7 +182,7 @@
         return;
       }
       try {
-        const res = await fetch("/api/checkout/paystack", {
+        const res = await fetch(`${window.CONFIG.apiBase}/api/checkout/paystack`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ email: data.email, amount: total }),

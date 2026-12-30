@@ -12,7 +12,17 @@ const app = express();
 
 app.use(helmet({ contentSecurityPolicy: false }));
 app.use(compression());
-app.use(cors());
+const frontendOrigins = (process.env.FRONTEND_ORIGIN || "")
+  .split(",")
+  .map((origin) => origin.trim().replace(/\/+$/, ""))
+  .filter(Boolean);
+app.use(cors({
+  origin(origin, callback) {
+    if (!origin || !frontendOrigins.length || frontendOrigins.includes(origin))
+      return callback(null, true);
+    return callback(null, false);
+  },
+}));
 app.use(morgan("dev"));
 app.use(express.json({ limit: "1mb" }));
 app.use(express.urlencoded({ extended: true }));

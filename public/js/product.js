@@ -9,7 +9,7 @@
   let all = [];
   let product = null;
   try {
-    all = await (await fetch("/api/products")).json();
+    all = await (await fetch(`${window.CONFIG.apiBase}/api/products`)).json();
     window.__PRODUCTS = all;
     product = all.find((p) => p.slug === slug);
   } catch (e) {

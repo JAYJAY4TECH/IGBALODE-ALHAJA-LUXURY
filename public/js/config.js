@@ -1,6 +1,7 @@
 ﻿// Business config — fetched from /api/config at runtime.
 // Fallback values are clearly labelled placeholders.
 const FALLBACK_CONFIG = {
+  apiBase: window.__API_BASE__ || "",
   businessName: "IGBALODE ALHAJA LUXURY WEARS",
   brandTag: "Elegance redefined, Pure sophistication",
   slogan: "Elegance redefined, Pure sophistication",
@@ -24,7 +25,7 @@ const CONFIG = {
   ...FALLBACK_CONFIG,
   async load() {
     try {
-      const res = await fetch("/api/config");
+      const res = await fetch(`${window.CONFIG.apiBase}/api/config`);
       if (res.ok) Object.assign(this, await res.json());
     } catch (e) {
       console.warn("Using fallback config", e);

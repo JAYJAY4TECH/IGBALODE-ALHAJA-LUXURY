@@ -7,7 +7,7 @@
   // Fetch products
   let products = [];
   try {
-    const res = await fetch("/api/products");
+    const res = await fetch(`${window.CONFIG.apiBase}/api/products`);
     if (!res.ok) throw new Error("Product request failed");
     const result = await res.json();
     if (!Array.isArray(result)) throw new Error("Product response was invalid");
@@ -45,7 +45,7 @@
     e.preventDefault();
     const email = e.target.email.value.trim();
     try {
-      const res = await fetch("/api/newsletter", {
+      const res = await fetch(`${window.CONFIG.apiBase}/api/newsletter`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email }),

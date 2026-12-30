@@ -19,7 +19,7 @@
         const el = document.getElementById("trackResult");
         el.innerHTML = `<div class="loader"><div class="spinner"></div></div>`;
         try {
-          const res = await fetch(`/api/orders/track/${encodeURIComponent(code)}`);
+          const res = await fetch(`${window.CONFIG.apiBase}/api/orders/track/${encodeURIComponent(code)}`);
           const data = await res.json();
           if (!res.ok) throw new Error(data.error || "Order not found");
           renderResult(el, data);
