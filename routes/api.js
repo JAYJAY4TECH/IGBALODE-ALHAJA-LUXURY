@@ -474,8 +474,9 @@ router.post("/admin/products", adminAuth, (req, res) => {
           .filter(Boolean);
 
   const images = parseList(p.images);
-  if (!images.length)
-    return res.status(400).json({ error: "At least one product image is required" });
+  const videos = parseList(p.videos);
+  if (!images.length && !videos.length)
+    return res.status(400).json({ error: "At least one image or video is required" });
 
   const product = {
     id,
@@ -491,7 +492,7 @@ router.post("/admin/products", adminAuth, (req, res) => {
     sizes: parseList(p.sizes),
     description: p.description || "",
     images,
-    videos: parseList(p.videos),
+    videos,
   };
 
   const idx = list.findIndex((x) => x.id === id);

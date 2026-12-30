@@ -374,8 +374,8 @@
       const images = Array.from(document.querySelectorAll("#previewGrid img"))
         .map((img) => img.getAttribute("src"))
         .filter(Boolean);
-      if (!images.length) {
-        UI.toast("Please upload at least one image");
+      if (!images.length && !uploadedVideos.length) {
+        UI.toast("Upload at least one image or video");
         return;
       }
 
@@ -410,6 +410,8 @@
         productForm.reset();
         document.getElementById("pId").value = "";
         document.getElementById("previewGrid").innerHTML = "";
+        if (typeof uploadedImages !== "undefined") uploadedImages = [];
+        if (typeof renderPreviews === "function") renderPreviews();
         uploadedVideos = [];
         uploadedVideoMeta = [];
         renderVideoPreviews();
@@ -421,6 +423,8 @@
     }, true);
 
     document.getElementById("resetFormBtn").addEventListener("click", () => {
+      if (typeof uploadedImages !== "undefined") uploadedImages = [];
+      if (typeof renderPreviews === "function") renderPreviews();
       uploadedVideos = [];
       uploadedVideoMeta = [];
       renderVideoPreviews();
@@ -441,6 +445,7 @@
       document.getElementById("previewGrid").innerHTML = (p.images || []).map((url) => `
         <div class="preview-item"><img src="${url}" alt="preview" /></div>
       `).join("");
+      if (typeof uploadedImages !== "undefined") uploadedImages = [...(p.images || [])];
       uploadedVideos = [...(p.videos || [])];
       uploadedVideoMeta = uploadedVideos.map((url) => ({ name: url.split("/").pop(), size: "" }));
       renderVideoPreviews();

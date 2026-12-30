@@ -122,10 +122,11 @@
     galleryStage.innerHTML = `
       ${item.type === "image"
         ? `<img id="galleryMain" src="${item.url}" alt="${product.name}" />`
-        : `<video id="galleryVideo" src="${item.url}" controls playsinline preload="metadata"></video><span class="video-badge">▶ Video</span>`}
+        : `<video id="galleryVideo" src="${item.url}" muted loop autoplay playsinline preload="metadata"></video><span class="video-badge">▶ Video</span>`}
       ${media.length > 1 ? `
         <button type="button" class="media-arrow prev" aria-label="Previous media">‹</button>
         <button type="button" class="media-arrow next" aria-label="Next media">›</button>
+        <span class="media-counter">${mediaIndex + 1} / ${media.length}</span>
         <div class="media-dots">
           ${media.map((_, i) => `<button type="button" class="media-dot ${i === mediaIndex ? "active" : ""}" data-media-dot="${i}" aria-label="Go to media ${i + 1}"></button>`).join("")}
         </div>
@@ -139,6 +140,7 @@
     galleryStage.querySelectorAll(".media-dot").forEach((dot) =>
       dot.addEventListener("click", () => renderMedia(Number(dot.dataset.mediaDot)))
     );
+    galleryStage.querySelector("video")?.play().catch(() => {});
   }
 
   renderMedia(0);

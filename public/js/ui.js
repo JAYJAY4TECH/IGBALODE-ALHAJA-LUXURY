@@ -54,7 +54,6 @@ const UI = {
           <nav class="nav-links">${linkHtml}</nav>
           <div class="nav-actions">
             <a href="/shop" class="icon-btn" aria-label="Search">${Icons.search}</a>
-            <a href="/wishlist" class="icon-btn" aria-label="Wishlist">${Icons.heart}</a>
             <a href="/cart" class="icon-btn" aria-label="Cart">
               ${Icons.cart}
               <span class="cart-count hidden" id="cartCount">0</span>
@@ -73,7 +72,6 @@ const UI = {
         </div>
         <nav class="mobile-nav-links">
           ${links.map((l) => `<a href="${l.href}">${l.label}</a>`).join("")}
-          <a href="/wishlist">Wishlist</a>
           <a href="/track">Track Order</a>
         </nav>
         <div class="mobile-nav-foot">
@@ -152,7 +150,6 @@ const UI = {
                 <li><a href="/about">About Us</a></li>
                 <li><a href="/contact">Contact</a></li>
                 <li><a href="/cart">Cart</a></li>
-                <li><a href="/wishlist">Wishlist</a></li>
                 <li><a href="/track">Track Order</a></li>
               </ul>
             </div>
@@ -247,11 +244,11 @@ const UI = {
   },
 
   productCard(p) {
-    const inWish = Store.inWishlist(p.id);
     const badge = p.badge
       ? `<span class="product-badge ${p.isNew ? "new" : ""}">${p.badge}</span>`
       : "";
     const img = p.images && p.images[0] ? p.images[0] : "";
+    const firstVideo = p.videos && p.videos[0] ? p.videos[0] : "";
     const imageDots = p.images && p.images.length > 1
       ? `<div class="image-dots">${p.images.slice(0, 4).map((_, i) => `<span class="image-dot ${i === 0 ? "active" : ""}"></span>`).join("")}</div>`
       : "";
@@ -264,13 +261,14 @@ const UI = {
           ${badge}
           ${videoIndicator}
           <a href="/product?slug=${p.slug}">
-            <img src="${img}" alt="${p.name}" loading="lazy" />
+            ${img
+              ? `<img src="${img}" alt="${p.name}" loading="lazy" />`
+              : firstVideo
+                ? `<video src="${firstVideo}" muted preload="metadata" playsinline></video>`
+                : ""}
           </a>
           ${imageDots}
           <div class="product-actions">
-            <button class="product-action-btn wishlist-btn ${inWish ? "active" : ""}" data-id="${p.id}" aria-label="Wishlist">
-              ${inWish ? Icons.heartFill : Icons.heart}
-            </button>
             <button class="product-action-btn quickview-btn" data-id="${p.id}" aria-label="Quick view">
               ${Icons.eye}
             </button>
@@ -293,23 +291,6 @@ const UI = {
 
   bindProductCardEvents() {
     document.addEventListener("click", (e) => {
-      const wishBtn = e.target.closest(".wishlist-btn");
-      if (wishBtn) {
-        e.preventDefault();
-        wishBtn.classList.add("pressed");
-        setTimeout(() => wishBtn.classList.remove("pressed"), 140);
-        const id = wishBtn.dataset.id;
-        const product = window.__PRODUCTS?.find((p) => p.id === id);
-        if (!product) return;
-        Store.toggleWishlist(product);
-        const isWish = Store.inWishlist(id);
-        wishBtn.classList.toggle("active", isWish);
-        wishBtn.innerHTML = isWish ? Icons.heartFill : Icons.heart;
-        wishBtn.classList.remove("wish-pop");
-        void wishBtn.offsetWidth;
-        if (isWish) wishBtn.classList.add("wish-pop");
-        UI.toast(isWish ? "Added to wishlist" : "Removed from wishlist");
-      }
       const addBtn = e.target.closest(".add-to-cart-btn");
       if (addBtn) {
         e.preventDefault();
