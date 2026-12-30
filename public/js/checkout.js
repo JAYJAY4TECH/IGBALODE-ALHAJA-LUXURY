@@ -140,7 +140,7 @@
       orderCode = json.code;
     } catch (err) {
       if (whatsappWindow && !whatsappWindow.closed) whatsappWindow.close();
-      UI.toast("Could not save order: " + err.message);
+      UI.toast("Could not save order");
       return;
     }
 

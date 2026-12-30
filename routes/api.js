@@ -6,7 +6,45 @@ const os = require("os");
 const multer = require("multer");
 const crypto = require("crypto");
 const nodemailer = require("nodemailer");
+const { MongoClient } = require("mongodb");
 const sampleProducts = require("../data/products");
+
+let cachedClient = null;
+let cachedDb = null;
+
+async function getDb() {
+  if (cachedDb) return cachedDb;
+  if (!process.env.MONGODB_URI) return null;
+  if (!cachedClient) {
+    cachedClient = new MongoClient(process.env.MONGODB_URI, {
+      maxPoolSize: 5,
+      minPoolSize: 0,
+      maxIdleTimeMS: 10000,
+      serverSelectionTimeoutMS: 5000,
+    });
+    await cachedClient.connect();
+  }
+  cachedDb = cachedClient.db(process.env.MONGODB_DB || "igbalode");
+  await cachedDb.collection("orders").createIndex({ code: 1 }, { unique: true });
+  return cachedDb;
+}
+
+async function getOrders() {
+  const db = await getDb();
+  return db
+    ? db.collection("orders").find().sort({ createdAt: -1 }).toArray()
+    : readJSON(ORDERS_JSON, []);
+}
+
+async function setOrders(list) {
+  const db = await getDb();
+  if (db) {
+    await db.collection("orders").deleteMany({});
+    if (list.length) await db.collection("orders").insertMany(list);
+  } else {
+    writeJSON(ORDERS_JSON, list);
+  }
+}
 
 // ---------- Storage paths ----------
 const BUNDLED_DATA_DIR = path.join(__dirname, "..", "data");
@@ -218,7 +256,7 @@ router.post("/contact", async (req, res) => {
 });
 
 // ---------- Orders ----------
-router.post("/orders", (req, res) => {
+router.post("/orders", async (req, res) => {
   const { customer, items, subtotal, delivery, total, payment } = req.body || {};
   if (
     !customer ||
@@ -267,7 +305,6 @@ router.post("/orders", (req, res) => {
     return res.status(400).json({ error: "Order totals do not match the submitted items" });
   }
 
-  const orders = readJSON(ORDERS_JSON, []);
   const code = "IGB-" + crypto.randomBytes(3).toString("hex").toUpperCase();
 
   const order = {
@@ -285,14 +322,25 @@ router.post("/orders", (req, res) => {
     updatedAt: new Date().toISOString(),
     history: [{ status: "Pending", at: new Date().toISOString() }],
   };
-  orders.push(order);
-  writeJSON(ORDERS_JSON, orders);
-  console.log("🛍️ New order:", code);
-  res.json({ ok: true, code, order });
+  try {
+    const db = await getDb();
+    if (db) {
+      await db.collection("orders").insertOne(order);
+    } else {
+      const orders = readJSON(ORDERS_JSON, []);
+      orders.push(order);
+      writeJSON(ORDERS_JSON, orders);
+    }
+    console.log("🛍️ New order:", code);
+    res.json({ ok: true, code, order });
+  } catch (err) {
+    console.error("Could not save order:", err);
+    res.status(500).json({ error: "Could not save order" });
+  }
 });
 
-router.get("/orders/track/:code", (req, res) => {
-  const orders = readJSON(ORDERS_JSON, []);
+router.get("/orders/track/:code", async (req, res) => {
+  const orders = await getOrders();
   const order = orders.find(
     (o) => o.code.toUpperCase() === req.params.code.toUpperCase()
   );
@@ -329,8 +377,8 @@ router.post("/admin/login", (req, res) => {
   res.json({ ok: true, token });
 });
 
-router.get("/admin/stats", adminAuth, (req, res) => {
-  const orders = readJSON(ORDERS_JSON, []);
+router.get("/admin/stats", adminAuth, async (req, res) => {
+  const orders = await getOrders();
   const custom = readJSON(PRODUCTS_JSON, []);
   const revenue = orders
     .filter((o) => o.status !== "Cancelled")
@@ -414,15 +462,14 @@ router.delete("/admin/products/:id", adminAuth, (req, res) => {
   res.json({ ok: true });
 });
 
-router.get("/admin/orders", adminAuth, (req, res) => {
-  const orders = readJSON(ORDERS_JSON, []);
-  orders.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+router.get("/admin/orders", adminAuth, async (req, res) => {
+  const orders = await getOrders();
   res.json(orders);
 });
 
-router.patch("/admin/orders/:code", adminAuth, (req, res) => {
+router.patch("/admin/orders/:code", adminAuth, async (req, res) => {
   const { status, note } = req.body || {};
-  const orders = readJSON(ORDERS_JSON, []);
+  const orders = await getOrders();
   const order = orders.find(
     (o) => o.code.toUpperCase() === req.params.code.toUpperCase()
   );
@@ -447,7 +494,7 @@ router.patch("/admin/orders/:code", adminAuth, (req, res) => {
   if (note !== undefined) order.note = note;
   order.updatedAt = new Date().toISOString();
 
-  writeJSON(ORDERS_JSON, orders);
+  await setOrders(orders);
   res.json({ ok: true, order });
 });
 

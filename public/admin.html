@@ -250,7 +250,10 @@
     <!-- ORDERS PANEL -->
     <div class="panel" id="panel-orders">
       <div class="card">
-        <h3>Orders</h3>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:1rem">
+          <h3>Orders</h3>
+          <button type="button" class="btn btn-sm btn-dark" id="refreshOrdersBtn">Refresh</button>
+        </div>
         <div style="overflow-x:auto">
           <table class="order-table">
             <thead>
@@ -291,6 +294,18 @@
   <script src="/js/store.js"></script>
   <script src="/js/ui.js"></script>
   <script src="/js/admin.js"></script>
+  <script>
+    document.getElementById("refreshOrdersBtn").addEventListener("click", () => {
+      if (typeof loadOrders === "function") loadOrders();
+    });
+
+    const toastObserver = new MutationObserver(() => {
+      document.querySelectorAll(".toast span").forEach((span) => {
+        if (span.textContent === "Order updated ✓") span.textContent = "Order updated";
+      });
+    });
+    toastObserver.observe(document.body, { childList: true, subtree: true, characterData: true });
+  </script>
 </body>
 </html>
 
