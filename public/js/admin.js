@@ -49,6 +49,46 @@ document.getElementById("loginBtn").addEventListener("click", async () => {
   } catch (e) { toast(e.message || "Login failed"); }
 });
 
+document.getElementById("forgotPasswordBtn").addEventListener("click", () => {
+  document.getElementById("forgotPasswordPanel").classList.toggle("hidden");
+});
+
+document.getElementById("sendResetCodeBtn").addEventListener("click", async () => {
+  const identity = document.getElementById("resetIdentity").value.trim();
+  if (!identity) { toast("Enter your username or business email"); return; }
+  try {
+    const res = await fetch(`${window.CONFIG.apiBase}/api/admin/forgot-password`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ identity }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || "Could not send reset code");
+    document.getElementById("resetCodeFields").classList.remove("hidden");
+    toast("Reset code sent");
+  } catch (e) { toast(e.message || "Could not send reset code"); }
+});
+
+document.getElementById("resetPasswordBtn").addEventListener("click", async () => {
+  const code = document.getElementById("resetCode").value.trim();
+  const password = document.getElementById("resetNewPassword").value;
+  if (!/^\d{6}$/.test(code)) { toast("Enter the 6-digit code"); return; }
+  if (password.length < 8) { toast("Password must be at least 8 characters"); return; }
+  try {
+    const res = await fetch(`${window.CONFIG.apiBase}/api/admin/reset-password`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ code, password }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || "Password reset failed");
+    document.getElementById("resetCode").value = "";
+    document.getElementById("resetNewPassword").value = "";
+    document.getElementById("resetCodeFields").classList.add("hidden");
+    toast("Password reset successfully");
+  } catch (e) { toast(e.message || "Password reset failed"); }
+});
+
 document.getElementById("logoutBtn").addEventListener("click", () => { clearToken(); showLogin(); });
 
 document.querySelectorAll(".tab-btn").forEach((b) =>
@@ -211,13 +251,13 @@ async function loadOrders() {
     }
     body.innerHTML = orders.map((o) => `
       <tr>
-        <td><strong>${o.code}</strong></td>
-        <td>${o.customer.fullName}<br><span style="color:#8a8378;font-size:0.72rem">${o.customer.phone}</span></td>
-        <td>₦${Number(o.total).toLocaleString()}</td>
-        <td>${o.payment === "whatsapp" ? "WhatsApp" : "Paystack"}</td>
-        <td><span class="status-pill status-${o.status}">${o.status}</span></td>
-        <td>${new Date(o.createdAt).toLocaleDateString()}</td>
-        <td><button class="btn btn-sm btn-dark" onclick="openOrder('${o.code}')">Manage</button></td>
+        <td data-label="Code"><strong>${o.code}</strong></td>
+        <td data-label="Customer">${o.customer.fullName}<br><span style="color:#8a8378;font-size:0.72rem">${o.customer.phone}</span></td>
+        <td data-label="Total">₦${Number(o.total).toLocaleString()}</td>
+        <td data-label="Payment">${o.payment === "banktransfer" ? "Bank Transfer" : o.payment}</td>
+        <td data-label="Status"><span class="status-pill status-${o.status}">${o.status}</span></td>
+        <td data-label="Date">${new Date(o.createdAt).toLocaleDateString()}</td>
+        <td data-label="Actions"><button class="btn btn-sm btn-dark" onclick="openOrder('${o.code}')">Manage</button></td>
       </tr>
     `).join("");
   } catch (e) {}

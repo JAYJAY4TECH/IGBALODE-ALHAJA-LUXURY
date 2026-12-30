@@ -74,6 +74,16 @@
       .admin-head > div:last-child { width:100%; }
       .admin-head > div:last-child .btn { flex:1; text-align:center; }
       .order-detail { overflow-wrap:anywhere; }
+      .order-table, .order-table tbody { display:block; width:100%; }
+      .order-table thead { display:none; }
+      .order-table tr { display:block; width:100%; background:#fff; border:1px solid #ede6da; border-radius:12px; padding:0.75rem; margin-bottom:0.75rem; }
+      .order-table td { display:flex; align-items:center; justify-content:space-between; gap:0.75rem; width:100%; min-height:44px; padding:0.55rem 0.25rem; border-bottom:1px solid #ede6da; text-align:right; overflow-wrap:anywhere; }
+      .order-table td::before { content:attr(data-label); flex:0 0 auto; font-size:0.68rem; letter-spacing:.08em; text-transform:uppercase; color:#8a8378; text-align:left; }
+      .order-table td:last-child { border-bottom:none; }
+      .order-table td .btn { min-height:44px; width:100%; }
+      .modal-bg { align-items:flex-end; padding:0; }
+      .modal-box { max-height:92vh; border-radius:16px 16px 0 0; padding:1.25rem; }
+      .modal-box select, .modal-box textarea, .modal-box .btn { min-height:44px; }
     }
   </style>
   <style>
@@ -135,7 +145,19 @@
       <input type="password" id="loginPass" placeholder="••••••••" autocomplete="current-password" />
     </div>
     <button class="btn btn-gold" style="width:100%" id="loginBtn">Sign In</button>
-    <p style="margin-top:1rem;font-size:0.75rem;color:#8a8378;text-align:center">Default: admin / igbalode2025 — change in .env</p>
+    <button type="button" id="forgotPasswordBtn" style="display:block;margin:1rem auto 0;background:none;border:none;color:#8a6d2b;font-size:0.78rem;font-weight:600;cursor:pointer;min-height:44px">Forgot Password?</button>
+    <div id="forgotPasswordPanel" class="hidden" style="margin-top:1rem">
+      <label>Username or Business Email</label>
+      <input type="text" id="resetIdentity" autocomplete="username" />
+      <button type="button" class="btn btn-dark" style="width:100%;margin-top:0.75rem" id="sendResetCodeBtn">Send Reset Code</button>
+      <div id="resetCodeFields" class="hidden" style="margin-top:1rem">
+        <label>6-Digit Code</label>
+        <input type="text" id="resetCode" inputmode="numeric" maxlength="6" />
+        <label style="margin-top:0.75rem">New Password</label>
+        <input type="password" id="resetNewPassword" autocomplete="new-password" minlength="8" />
+        <button type="button" class="btn btn-gold" style="width:100%;margin-top:0.75rem" id="resetPasswordBtn">Reset Password</button>
+      </div>
+    </div>
   </div>
 </div>
 
@@ -274,7 +296,7 @@
   <div class="modal-box">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1.25rem">
       <h3 id="omTitle" style="margin:0">Order</h3>
-      <button id="omClose" style="background:none;border:none;font-size:1.5rem;cursor:pointer;line-height:1">×</button>
+      <button id="omClose" aria-label="Close" style="background:none;border:none;width:44px;height:44px;font-size:1.5rem;cursor:pointer;line-height:1">×</button>
     </div>
     <div id="omBody"></div>
   </div>

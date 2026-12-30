@@ -37,6 +37,27 @@ async function getDb() {
   return cachedDb;
 }
 
+const PBKDF2_ITERATIONS = 120000;
+function hashPassword(password, salt = crypto.randomBytes(16).toString("hex")) {
+  const hash = crypto.pbkdf2Sync(password, salt, PBKDF2_ITERATIONS, 32, "sha256").toString("hex");
+  return `pbkdf2$${PBKDF2_ITERATIONS}$${salt}$${hash}`;
+}
+function verifyPassword(password, stored) {
+  if (typeof stored !== "string") return false;
+  const parts = stored.split("$");
+  if (parts.length !== 4 || parts[0] !== "pbkdf2") return false;
+  const iterations = Number(parts[1]);
+  const hash = crypto.pbkdf2Sync(password, parts[2], iterations, 32, "sha256").toString("hex");
+  const actual = Buffer.from(hash, "hex");
+  const expected = Buffer.from(parts[3], "hex");
+  return actual.length === expected.length && crypto.timingSafeEqual(actual, expected);
+}
+async function getAdminRecord() {
+  const db = await getDb();
+  if (!db) return null;
+  return db.collection("admin").findOne({ key: "credentials" });
+}
+
 async function getProducts() {
   const db = await getDb();
   if (!db) return readJSON(PRODUCTS_JSON, []);
@@ -231,15 +252,26 @@ router.get("/uploads/:filename", async (req, res) => {
 });
 
 // ---------- Admin auth (Basic token) ----------
-function adminAuth(req, res, next) {
+async function adminAuth(req, res, next) {
   const header = req.headers.authorization || "";
   const token = header.replace(/^Bearer\s+/i, "");
-  const expected =
-    "Basic " +
-    Buffer.from(
-      `${process.env.ADMIN_USERNAME || "admin"}:${process.env.ADMIN_PASSWORD || "igbalode2025"}`
-    ).toString("base64");
-  if (token === expected) return next();
+  if (!token.startsWith("Basic ")) return res.status(401).json({ error: "Unauthorized" });
+  let credentials;
+  try {
+    credentials = Buffer.from(token.slice(6), "base64").toString("utf8");
+  } catch {
+    return res.status(401).json({ error: "Unauthorized" });
+  }
+  const separator = credentials.indexOf(":");
+  if (separator < 0) return res.status(401).json({ error: "Unauthorized" });
+  const username = credentials.slice(0, separator);
+  const password = credentials.slice(separator + 1);
+  const record = await getAdminRecord();
+  const ok = record
+    ? username === (record.username || process.env.ADMIN_USERNAME || "admin") && verifyPassword(password, record.passwordHash)
+    : username === (process.env.ADMIN_USERNAME || "admin") &&
+      password === (process.env.ADMIN_PASSWORD || "igbalode2025");
+  if (ok) return next();
   return res.status(401).json({ error: "Unauthorized" });
 }
 
@@ -471,14 +503,82 @@ router.get("/orders/track/:code", async (req, res) => {
 
 // ================= ADMIN ROUTES =================
 
-router.post("/admin/login", (req, res) => {
+router.post("/admin/login", async (req, res) => {
   const { username, password } = req.body || {};
-  const ok =
-    username === (process.env.ADMIN_USERNAME || "admin") &&
-    password === (process.env.ADMIN_PASSWORD || "igbalode2025");
+  const record = await getAdminRecord();
+  const ok = record
+    ? username === (record.username || process.env.ADMIN_USERNAME || "admin") &&
+      verifyPassword(password, record.passwordHash)
+    : username === (process.env.ADMIN_USERNAME || "admin") &&
+      password === (process.env.ADMIN_PASSWORD || "igbalode2025");
   if (!ok) return res.status(401).json({ error: "Invalid credentials" });
   const token = "Basic " + Buffer.from(`${username}:${password}`).toString("base64");
   res.json({ ok: true, token });
+});
+
+router.post("/admin/forgot-password", async (req, res) => {
+  const identity = typeof req.body?.identity === "string" ? req.body.identity.trim() : "";
+  const db = await getDb();
+  if (!identity || !db) {
+    return res.status(400).json({ error: "Password reset is unavailable" });
+  }
+  const record = await getAdminRecord();
+  const username = record?.username || process.env.ADMIN_USERNAME || "admin";
+  const businessEmail = process.env.EMAIL_TO || process.env.EMAIL_USER || "igbalodealhajawears1@gmail.com";
+  if (identity !== username && identity !== businessEmail) {
+    return res.status(404).json({ error: "Account not found" });
+  }
+  const code = String(crypto.randomInt(0, 1000000)).padStart(6, "0");
+  const codeHash = crypto.createHash("sha256").update(code).digest("hex");
+  await db.collection("admin_reset").deleteMany({ email: businessEmail });
+  await db.collection("admin_reset").insertOne({
+    codeHash,
+    email: businessEmail,
+    expiresAt: new Date(Date.now() + 10 * 60 * 1000),
+    used: false,
+  });
+  const transport = getMailer();
+  if (!transport) {
+    return res.status(503).json({ error: "Email service is not configured" });
+  }
+  try {
+    await transport.sendMail({
+      from: `"IGBALODE ALHAJA LUXURY WEARS" <${process.env.EMAIL_USER}>`,
+      to: businessEmail,
+      subject: "IGBALODE ALHAJA Admin Password Reset Code",
+      text: `Your admin password reset code is ${code}. It expires in 10 minutes.`,
+      html: `<p>Your admin password reset code is:</p><h2 style="letter-spacing:.2em">${code}</h2><p>This code expires in 10 minutes.</p>`,
+    });
+    res.json({ ok: true, message: "Reset code sent" });
+  } catch (err) {
+    console.error("Admin password reset email failed:", err);
+    res.status(500).json({ error: "Could not send reset code" });
+  }
+});
+
+router.post("/admin/reset-password", async (req, res) => {
+  const code = typeof req.body?.code === "string" ? req.body.code.trim() : "";
+  const password = typeof req.body?.password === "string" ? req.body.password : "";
+  if (!/^\d{6}$/.test(code) || password.length < 8) {
+    return res.status(400).json({ error: "Enter a valid 6-digit code and a password of at least 8 characters" });
+  }
+  const db = await getDb();
+  if (!db) return res.status(503).json({ error: "Password reset storage is unavailable" });
+  const codeHash = crypto.createHash("sha256").update(code).digest("hex");
+  const reset = await db.collection("admin_reset").findOne({ codeHash, used: false });
+  if (!reset) return res.status(400).json({ error: "Invalid reset code" });
+  if (new Date(reset.expiresAt).getTime() < Date.now()) {
+    return res.status(400).json({ error: "Reset code has expired" });
+  }
+  const record = await getAdminRecord();
+  const username = record?.username || process.env.ADMIN_USERNAME || "admin";
+  await db.collection("admin").updateOne(
+    { key: "credentials" },
+    { $set: { key: "credentials", username, passwordHash: hashPassword(password), updatedAt: new Date() } },
+    { upsert: true }
+  );
+  await db.collection("admin_reset").updateOne({ _id: reset._id }, { $set: { used: true } });
+  res.json({ ok: true, message: "Password reset successfully" });
 });
 
 router.get("/admin/stats", adminAuth, async (req, res) => {
