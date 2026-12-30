@@ -1127,16 +1127,6 @@ img[src=""] { display: none; }
   color: var(--ink);
 }
 
-.filters-done-btn {
-  position: fixed;
-  bottom: 1.25rem;
-  left: 1.25rem;
-  right: 1.25rem;
-  width: calc(100% - 2.5rem);
-  min-height: 44px;
-  z-index: 1600;
-  border-radius: 999px;
-}
 body.filters-open {
   overflow: hidden;
 }

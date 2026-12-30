@@ -165,7 +165,7 @@ const UI = {
             </div>
           </div>
           <div class="footer-bottom">
-            <span>© ${new Date().getFullYear()} IGBALODE ALHAJA LUXURY WEARS. All rights reserved.</span>
+            <span>© 2027 IGBALODE ALHAJA LUXURY WEARS. All rights reserved.</span>
             <span>Elegance redefined, Pure sophistication.</span>
           </div>
         </div>

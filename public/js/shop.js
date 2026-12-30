@@ -81,7 +81,6 @@
   document.getElementById("closeFilters").addEventListener("click", () => {
     closeFilters();
   });
-  document.getElementById("filtersDone").addEventListener("click", closeFilters);
   document.addEventListener("click", (e) => {
     if (
       filters.classList.contains("mobile-open") &&

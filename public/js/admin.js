@@ -96,7 +96,10 @@ window.removeImage = (i) => { uploadedImages.splice(i, 1); renderPreviews(); };
 
 document.getElementById("productForm").addEventListener("submit", async (e) => {
   e.preventDefault();
-  if (!uploadedImages.length) { toast("Please upload at least one image"); return; }
+  if (!uploadedImages.length && !(typeof uploadedVideos !== "undefined" && uploadedVideos.length)) {
+    toast("Upload at least one image or video");
+    return;
+  }
   const parseList = (value) =>
     value
       .split(/[,\s]+/)
@@ -111,6 +114,7 @@ document.getElementById("productForm").addEventListener("submit", async (e) => {
     sizes: parseList(document.getElementById("pSizes").value),
     description: document.getElementById("pDescription").value.trim(),
     images: uploadedImages,
+    videos: typeof uploadedVideos !== "undefined" ? uploadedVideos : [],
     isNew: true,
   };
   try {
@@ -127,6 +131,11 @@ function resetForm() {
   document.getElementById("pId").value = "";
   uploadedImages = [];
   renderPreviews();
+  if (typeof uploadedVideos !== "undefined") {
+    uploadedVideos = [];
+    uploadedVideoMeta = [];
+    if (typeof renderVideoPreviews === "function") renderVideoPreviews();
+  }
 }
 document.getElementById("resetFormBtn").addEventListener("click", resetForm);
 
@@ -144,6 +153,7 @@ window.editProduct = async (id) => {
   document.getElementById("pDescription").value = p.description || "";
   uploadedImages = [...(p.images || [])];
   renderPreviews();
+  if (typeof uploadedVideos !== "undefined") uploadedVideos = [...(p.videos || [])];
   window.scrollTo({ top: 0, behavior: "smooth" });
 };
 
