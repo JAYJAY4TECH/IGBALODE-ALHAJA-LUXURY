@@ -172,6 +172,124 @@ const readJSON = (file, fallback = []) => {
 const writeJSON = (file, data) =>
   fs.writeFileSync(file, JSON.stringify(data, null, 2), "utf8");
 
+function escapeHtml(value) {
+  return String(value == null ? "" : value).replace(/[&<>"']/g, (char) => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;",
+  })[char]);
+}
+
+function formatNaira(amount) {
+  return `₦${Number(amount || 0).toLocaleString("en-NG")}`;
+}
+
+function buildOrderEmail(order) {
+  const customer = order.customer || {};
+  const items = Array.isArray(order.items) ? order.items : [];
+  const status = order.status;
+  const trackingUrl = `https://igbalode-alhaja-luxury.vercel.app/track?code=${encodeURIComponent(order.code)}`;
+  const itemRows = items.map((item) => {
+    const quantity = Number(item.qty || 1);
+    const unitPrice = Number(item.price || 0);
+    const lineTotal = quantity * unitPrice;
+    const variant = [item.size ? `Size: ${item.size}` : "", item.color ? `Color: ${item.color}` : ""].filter(Boolean).join(" · ");
+    return { item, quantity, unitPrice, lineTotal, variant };
+  });
+  const htmlRows = itemRows.map(({ item, quantity, unitPrice, lineTotal, variant }) => `
+    <tr>
+      <td style="padding:10px;border-bottom:1px solid #ede6da">
+        <strong>${escapeHtml(item.name)}</strong>
+        ${variant ? `<br><span style="color:#8a8378;font-size:12px">${escapeHtml(variant)}</span>` : ""}
+      </td>
+      <td style="padding:10px;border-bottom:1px solid #ede6da;text-align:center">${quantity}</td>
+      <td style="padding:10px;border-bottom:1px solid #ede6da;text-align:right">${formatNaira(unitPrice)}</td>
+      <td style="padding:10px;border-bottom:1px solid #ede6da;text-align:right"><strong>${formatNaira(lineTotal)}</strong></td>
+    </tr>
+  `).join("");
+  const textRows = itemRows.map(({ item, quantity, unitPrice, lineTotal, variant }) =>
+    `${item.name}${variant ? ` (${variant})` : ""} | Qty ${quantity} | ${formatNaira(unitPrice)} each | ${formatNaira(lineTotal)}`
+  ).join("\n");
+  const address = [customer.address, customer.city, customer.state].filter(Boolean).join(", ");
+  const statusMessage = {
+    Confirmed: "Great news — your order has been confirmed.",
+    Shipped: "Your order is on the way and has been marked as shipped.",
+    Delivered: "Your order has been delivered.",
+  }[status];
+
+  const html = `
+    <div style="font-family:Arial,sans-serif;color:#24211c;line-height:1.6;max-width:680px;margin:0 auto;background:#fff">
+      <div style="background:#0a0a0a;color:#f7f3ec;padding:24px;text-align:center">
+        <h1 style="margin:0;font-size:22px">IGBALODE ALHAJA LUXURY WEARS</h1>
+        <p style="margin:8px 0 0;color:#d4c08a;font-style:italic">Elegance redefined, Pure sophistication.</p>
+      </div>
+      <div style="padding:24px;border:1px solid #ede6da">
+        <p>Hi ${escapeHtml(customer.fullName || "Valued Customer")},</p>
+        <p>${statusMessage}</p>
+        <p style="font-size:12px;text-transform:uppercase;color:#8a8378;margin-bottom:4px">Order code</p>
+        <p style="font-family:'Courier New',monospace;font-size:22px;font-weight:700;letter-spacing:.12em;margin:0 0 18px">${escapeHtml(order.code)}</p>
+        <h3 style="margin:18px 0 8px">Items you bought</h3>
+        <table width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;font-size:14px">
+          <thead>
+            <tr style="background:#f7f3ec">
+              <th style="padding:10px;text-align:left">Item</th>
+              <th style="padding:10px;text-align:center">Qty</th>
+              <th style="padding:10px;text-align:right">Price</th>
+              <th style="padding:10px;text-align:right">Total</th>
+            </tr>
+          </thead>
+          <tbody>${htmlRows}</tbody>
+        </table>
+        <p style="text-align:right;font-size:16px;margin-top:14px"><strong>Order Total: ${formatNaira(order.total)}</strong></p>
+        <h3 style="margin:18px 0 6px">Delivery address</h3>
+        <p style="margin:0">${escapeHtml(address)}</p>
+        <p style="text-align:center;margin:24px 0">
+          <a href="${trackingUrl}" style="display:inline-block;background:#c9a24b;color:#0a0a0a;text-decoration:none;padding:12px 18px;border-radius:999px;font-weight:700">Track Your Order</a>
+        </p>
+        <p><strong>WhatsApp:</strong> +234 807 530 9913</p>
+        <p style="font-size:12px;color:#8a8378;margin-bottom:0">Reply to this email if you need help with your order.</p>
+      </div>
+    </div>
+  `;
+  const text = [
+    "IGBALODE ALHAJA LUXURY WEARS",
+    "Elegance redefined, Pure sophistication.",
+    "",
+    `Hi ${customer.fullName || "Valued Customer"},`,
+    statusMessage,
+    "",
+    `Order code: ${order.code}`,
+    "",
+    "Items:",
+    textRows,
+    "",
+    `Order Total: ${formatNaira(order.total)}`,
+    `Delivery address: ${address}`,
+    "",
+    `Track: ${trackingUrl}`,
+    "WhatsApp: +234 807 530 9913",
+  ].join("\n");
+  return { html, text, trackingUrl };
+}
+
+async function sendOrderStatusEmail(order) {
+  const transport = getMailer();
+  const recipient = typeof order.customer?.email === "string" ? order.customer.email.trim() : "";
+  if (!transport || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipient)) return;
+  const { html, text, trackingUrl } = buildOrderEmail(order);
+  void trackingUrl;
+  await transport.sendMail({
+    from: `"IGBALODE ALHAJA LUXURY WEARS" <${process.env.EMAIL_USER}>`,
+    to: recipient,
+    replyTo: process.env.EMAIL_USER,
+    subject: `Your order [${order.code}] ${order.status === "Confirmed" ? "is Confirmed" : order.status === "Shipped" ? "has been Shipped" : "has been Delivered"} — IGBALODE ALHAJA`,
+    text,
+    html,
+  });
+}
+
 async function getAllProducts() {
   const custom = await getProducts();
   const customIds = new Set(custom.map((p) => p.id));
@@ -467,6 +585,24 @@ router.post("/orders", async (req, res) => {
       orders.push(order);
       writeJSON(ORDERS_JSON, orders);
     }
+    const transport = getMailer();
+    if (transport) {
+      const recipient = typeof customer.email === "string" ? customer.email.trim() : "";
+      if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipient)) {
+        try {
+          await transport.sendMail({
+            from: `"IGBALODE ALHAJA LUXURY WEARS" <${process.env.EMAIL_USER}>`,
+            to: recipient,
+            replyTo: process.env.EMAIL_USER,
+            subject: `We received your order [${code}] — IGBALODE ALHAJA`,
+            text: `Hi ${customer.fullName},\n\nWe received your order ${code}.\nTotal: ${formatNaira(total)}\n\nElegance redefined, Pure sophistication.\nWhatsApp: +234 807 530 9913`,
+            html: `<div style="font-family:Arial,sans-serif;color:#24211c;line-height:1.6;max-width:680px;margin:0 auto;border:1px solid #ede6da"><div style="background:#0a0a0a;color:#f7f3ec;padding:24px;text-align:center"><h1 style="margin:0">IGBALODE ALHAJA LUXURY WEARS</h1><p style="color:#d4c08a;font-style:italic">Elegance redefined, Pure sophistication.</p></div><div style="padding:24px"><p>Hi ${escapeHtml(customer.fullName)},</p><p>We received your order.</p><p><strong>Order code:</strong> ${escapeHtml(code)}</p><p><strong>Total:</strong> ${formatNaira(total)}</p><p><strong>WhatsApp:</strong> +234 807 530 9913</p></div></div>`,
+          });
+        } catch (err) {
+          console.error("Initial order email failed:", err);
+        }
+      }
+    }
     console.log("🛍️ New order:", code);
     res.json({ ok: true, code, order });
   } catch (err) {
@@ -761,6 +897,13 @@ router.patch("/admin/orders/:code", adminAuth, async (req, res) => {
   order.updatedAt = new Date().toISOString();
 
   await setOrders(orders);
+  if (["Confirmed", "Shipped", "Delivered"].includes(order.status)) {
+    try {
+      await sendOrderStatusEmail(order);
+    } catch (err) {
+      console.error("Order status email failed:", err);
+    }
+  }
   res.json({ ok: true, order });
 });
 
@@ -800,7 +943,7 @@ router.post("/checkout/paystack", async (req, res) => {
   }
 });
 
-// ---------- Error handler (multer + generic) ----------
+
 router.use((err, req, res, next) => {
   if (err instanceof multer.MulterError) {
     const status = err.code === "LIMIT_FILE_SIZE" ? 413 : 400;
