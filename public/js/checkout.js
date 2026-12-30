@@ -47,8 +47,36 @@
       document.querySelectorAll(".payment-method").forEach((x) => x.classList.remove("selected"));
       m.classList.add("selected");
       m.querySelector("input").checked = true;
+      toggleBankDetails();
     })
   );
+
+  function toggleBankDetails() {
+    const card = document.getElementById("bankDetailsCard");
+    const content = document.getElementById("bankDetailsContent");
+    const selected = form?.querySelector('input[name="payment"]:checked')?.value;
+    if (!card || !content) return;
+    if (selected !== "banktransfer") {
+      card.style.display = "none";
+      return;
+    }
+    const bank = window.CONFIG.bank || {};
+    content.innerHTML = `
+      <p style="margin-bottom:0.5rem">Bank: <strong>${bank.name || "UBA"}</strong></p>
+      <p style="margin-bottom:0.5rem">Account Number: <span class="bank-number">${bank.accountNumber || "2298410211"}</span><button type="button" class="copy-btn" id="copyBankNumber">Copy</button></p>
+      <p>Account Name: <strong>${bank.accountName || "Olukunle Oluronke F."}</strong></p>
+    `;
+    card.style.display = "block";
+    document.getElementById("copyBankNumber")?.addEventListener("click", async () => {
+      const number = bank.accountNumber || "2298410211";
+      try {
+        await navigator.clipboard.writeText(number);
+        UI.toast("Account number copied");
+      } catch {
+        UI.toast("Could not copy account number");
+      }
+    });
+  }
 
   function validateField(field) {
     const el = field.querySelector("input, select, textarea");
@@ -72,6 +100,7 @@
   const paymentStep = document.getElementById("paymentStep");
   const continueBtn = document.getElementById("continueBtn");
   const confirmBtn = document.getElementById("confirmBtn");
+  toggleBankDetails();
 
   form.addEventListener("submit", (e) => {
     e.preventDefault();
@@ -108,7 +137,10 @@
     }
 
     // Reserve a tab during the submit gesture so popup blockers do not swallow WhatsApp later.
-    const whatsappWindow = data.payment === "whatsapp" ? window.open("about:blank", "_blank") : null;
+    const whatsappWindow =
+      data.payment === "whatsapp" || data.payment === "banktransfer"
+        ? window.open("about:blank", "_blank")
+        : null;
 
     // Save order server-side first
     let orderCode = null;
@@ -142,7 +174,12 @@
       return;
     }
 
-    if (data.payment === "whatsapp") {
+    if (!["whatsapp", "paystack", "banktransfer"].includes(data.payment)) {
+      UI.toast("Please choose a valid payment method");
+      return;
+    }
+
+    if (data.payment === "whatsapp" || data.payment === "banktransfer") {
       const orderLines = cart
         .map(
           (i, idx) =>
@@ -159,12 +196,13 @@
         (data.notes ? `*Notes:* ${data.notes}\n` : "") +
         `\n*Order Items:*\n${orderLines}\n\n` +
         `*Subtotal:* ${window.CONFIG.formatPrice(subtotal)}\n` +
-        `*Delivery:* ${delivery === 0 ? "Free" : window.CONFIG.formatPrice(delivery)}\n` +
         `*TOTAL:* ${window.CONFIG.formatPrice(total)}\n\n` +
-        `Please confirm my order. Thank you!`;
+        (data.payment === "banktransfer"
+          ? `*BANK TRANSFER DETAILS*\nBank: ${window.CONFIG.bank?.name || "UBA"}\nAccount Number: ${window.CONFIG.bank?.accountNumber || "2298410211"}\nAccount Name: ${window.CONFIG.bank?.accountName || "Olukunle Oluronke F."}\nAmount to Transfer: ${window.CONFIG.formatPrice(total)}\n\nPlease send your bank transfer receipt / proof of payment to confirm this order. Thank you!`
+          : `Please confirm my order. Thank you!`);
 
       const whatsappUrl = window.CONFIG.whatsappLink(message);
-      showConfirmation(orderCode, total, whatsappUrl);
+      showConfirmation(orderCode, total, whatsappUrl, data.payment);
       if (whatsappWindow && !whatsappWindow.closed) {
         whatsappWindow.opener = null;
         whatsappWindow.location.href = whatsappUrl;
@@ -207,7 +245,7 @@
     }
   });
 
-  function showConfirmation(code, total, whatsappUrl) {
+  function showConfirmation(code, total, whatsappUrl, payment) {
     const layout = document.querySelector(".checkout-layout");
     layout.innerHTML = `
       <div class="form-card" style="grid-column:1/-1;text-align:center;max-width:560px;margin:0 auto">
@@ -216,6 +254,7 @@
         <p style="color:#5a544b;margin-bottom:1.25rem">Your tracking code is:</p>
         <div style="font-size:1.6rem;font-family:'Playfair Display',serif;font-weight:700;letter-spacing:0.15em;color:var(--gold-dark);margin-bottom:1.5rem">${code}</div>
         <p style="font-size:0.85rem;color:#8a8378;margin-bottom:1.5rem">Total: <strong>${window.CONFIG.formatPrice(total)}</strong></p>
+        ${payment === "banktransfer" ? `<p style="font-size:0.82rem;color:#8a6d2b;margin-bottom:1.25rem">Send your bank transfer proof to WhatsApp to confirm the order.</p>` : ""}
         <div style="display:flex;flex-direction:column;gap:0.75rem">
           <a href="/track?code=${code}" class="btn btn-gold" style="justify-content:center">Track Your Order</a>
           <a href="${whatsappUrl}" target="_blank" rel="noopener" class="btn btn-outline" style="justify-content:center">Continue to WhatsApp</a>

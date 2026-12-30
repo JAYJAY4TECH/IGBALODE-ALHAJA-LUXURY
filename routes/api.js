@@ -203,6 +203,11 @@ router.get("/config", (req, res) => {
       "Turkey Wears",
       "Luxury Wears",
     ],
+    bank: {
+      name: process.env.BANK_NAME || "UBA",
+      accountNumber: process.env.BANK_ACCOUNT_NUMBER || "2298410211",
+      accountName: process.env.BANK_ACCOUNT_NAME || "Olukunle Oluronke F.",
+    },
   });
 });
 
@@ -303,7 +308,7 @@ router.post("/orders", async (req, res) => {
     !customer.address.trim() ||
     !Array.isArray(items) ||
     !items.length ||
-    !["whatsapp", "paystack"].includes(payment) ||
+    !["whatsapp", "paystack", "banktransfer"].includes(payment) ||
     !Number.isFinite(Number(subtotal)) ||
     Number(subtotal) < 0 ||
     !Number.isFinite(Number(delivery)) ||

@@ -15,6 +15,11 @@ const FALLBACK_CONFIG = {
   tiktok: "https://www.tiktok.com/@igbalode.alhaja1?_r=1&_t=ZS-9Cbjk1Yg4ka",
   address: "Ibadan, Nigeria",                // PLACEHOLDER
   paystackPublicKey: "",
+  bank: {
+    name: "UBA",
+    accountNumber: "2298410211",
+    accountName: "Olukunle Oluronke F.",
+  },
   categories: [
     "Luxury Abaya", "Egyptian Abaya", "Dubai Abaya", "Jalab",
     "Hijab", "Scarf", "Turkey Wears", "Luxury Wears",
