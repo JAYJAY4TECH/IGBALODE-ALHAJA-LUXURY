@@ -36,6 +36,13 @@ async function getDb() {
   return cachedDb;
 }
 
+async function getProducts() {
+  const db = await getDb();
+  return db
+    ? db.collection("products").find().toArray()
+    : readJSON(PRODUCTS_JSON, []);
+}
+
 async function getOrders() {
   const db = await getDb();
   return db
@@ -385,18 +392,26 @@ router.post("/admin/login", (req, res) => {
 });
 
 router.get("/admin/stats", adminAuth, async (req, res) => {
-  const orders = await getOrders();
-  const custom = readJSON(PRODUCTS_JSON, []);
-  const revenue = orders
-    .filter((o) => o.status !== "Cancelled")
-    .reduce((s, o) => s + Number(o.total || 0), 0);
-  res.json({
-    orders: orders.length,
-    pending: orders.filter((o) => o.status === "Pending").length,
-    revenue,
-    products: getAllProducts().length,
-    customProducts: custom.length,
-  });
+  try {
+    const orders = await getOrders();
+    const custom = await getProducts();
+    const revenue = orders
+      .filter((o) => o.status !== "Cancelled")
+      .reduce((s, o) => s + Number(o.total || 0), 0);
+    const totalProducts = custom.length + sampleProducts.filter(
+      (p) => !custom.some((c) => c.id === p.id)
+    ).length;
+    res.json({
+      orders: orders.length,
+      pending: orders.filter((o) => o.status === "Pending").length,
+      revenue,
+      products: totalProducts,
+      customProducts: custom.length,
+    });
+  } catch (err) {
+    console.error("GET /admin/stats error:", err);
+    res.status(500).json({ error: err.message });
+  }
 });
 
 router.post("/admin/upload", adminAuth, upload.array("images", 6), (req, res) => {
@@ -557,5 +572,7 @@ router.use((err, req, res, next) => {
 });
 
 module.exports = router;
+
+
 
 
