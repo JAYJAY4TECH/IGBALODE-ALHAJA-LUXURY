@@ -56,7 +56,6 @@
     summaryEl.innerHTML = `
       <h3>Order Summary</h3>
       <div class="summary-row"><span>Subtotal</span><span>${window.CONFIG.formatPrice(subtotal)}</span></div>
-      <div class="summary-row"><span>Delivery</span><span>Free</span></div>
       <div class="summary-row total"><span>Total</span><span>${window.CONFIG.formatPrice(total)}</span></div>
       <a href="/checkout" class="btn btn-gold btn-block" style="margin-top:1.25rem;justify-content:center">Proceed to Checkout</a>
       <a href="/shop" class="btn btn-outline btn-block" style="margin-top:0.75rem;justify-content:center">Continue Shopping</a>

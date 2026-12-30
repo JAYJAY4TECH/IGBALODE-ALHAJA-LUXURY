@@ -23,7 +23,7 @@
     search: "",
     categories: initialCategory ? [initialCategory] : [],
     price: "all",
-    sort: "popularity",
+    sort: "price-asc",
   };
 
   // --- Categories list ---
@@ -65,11 +65,11 @@
     state.search = "";
     state.categories = [];
     state.price = "all";
-    state.sort = "popularity";
+    state.sort = "price-asc";
     document.getElementById("searchInput").value = "";
     document.querySelectorAll("#categoryFilters input").forEach((i) => (i.checked = false));
     document.querySelector('input[name="price"][value="all"]').checked = true;
-    document.getElementById("sortSelect").value = "popularity";
+    document.getElementById("sortSelect").value = "price-asc";
     render();
   });
 
@@ -251,7 +251,6 @@
     // Sort
     if (state.sort === "price-asc") list.sort((a, b) => a.price - b.price);
     else if (state.sort === "price-desc") list.sort((a, b) => b.price - a.price);
-    else if (state.sort === "popularity") list.sort((a, b) => Number(b.popularity || 0) - Number(a.popularity || 0));
     return list;
   }
 

@@ -35,7 +35,6 @@
           .join("")}
       </div>
       <div class="summary-row"><span>Subtotal</span><span>${window.CONFIG.formatPrice(subtotal)}</span></div>
-      <div class="summary-row"><span>Delivery</span><span>Free</span></div>
       <div class="summary-row total"><span>Total</span><span>${window.CONFIG.formatPrice(total)}</span></div>
     `;
     return { cart, subtotal, delivery, total };
