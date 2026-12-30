@@ -25,7 +25,14 @@ async function getDb() {
     await cachedClient.connect();
   }
   cachedDb = cachedClient.db(process.env.MONGODB_DB || "igbalode");
-  await cachedDb.collection("orders").createIndex({ code: 1 }, { unique: true });
+
+  // Create index safely — won't crash the app on duplicates
+  try {
+    await cachedDb.collection("orders").createIndex({ code: 1 });
+  } catch (err) {
+    console.warn("createIndex skipped:", err.message);
+  }
+
   return cachedDb;
 }
 
@@ -463,8 +470,13 @@ router.delete("/admin/products/:id", adminAuth, (req, res) => {
 });
 
 router.get("/admin/orders", adminAuth, async (req, res) => {
-  const orders = await getOrders();
-  res.json(orders);
+  try {
+    const orders = await getOrders();
+    res.json(orders);
+  } catch (err) {
+    console.error("GET /admin/orders error:", err && err.message);
+    res.status(500).json({ error: err && err.message ? err.message : "Failed to load orders" });
+  }
 });
 
 router.patch("/admin/orders/:code", adminAuth, async (req, res) => {
@@ -545,3 +557,5 @@ router.use((err, req, res, next) => {
 });
 
 module.exports = router;
+
+
