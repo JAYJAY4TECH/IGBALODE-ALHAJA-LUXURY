@@ -248,9 +248,12 @@ const UI = {
     const badge = p.badge
       ? `<span class="product-badge ${p.isNew ? "new" : ""}">${p.badge}</span>`
       : "";
-    const cover = p.images && p.images.length ? p.images[0] : (p.videos && p.videos.length ? p.videos[0] : "");
-    const isVideoCover = !p.images?.length && !!p.videos?.length;
-    const mediaCount = (Array.isArray(p.images) ? p.images.length : 0) + (Array.isArray(p.videos) ? p.videos.length : 0);
+    const media = [
+      ...(Array.isArray(p.images) ? p.images.filter(Boolean).map((url) => ({ type: "image", url })) : []),
+      ...(Array.isArray(p.videos) ? p.videos.filter(Boolean).map((url) => ({ type: "video", url })) : []),
+    ];
+    const mediaCount = media.length;
+    const cover = media[0];
     const imageDots = mediaCount > 1
       ? `<div class="image-dots">${Array.from({ length: Math.min(mediaCount, 4) }).map((_, i) => `<span class="image-dot ${i === 0 ? "active" : ""}"></span>`).join("")}</div>`
       : "";
@@ -262,13 +265,18 @@ const UI = {
         <div class="product-media">
           ${badge}
           ${videoIndicator}
-          <a href="/product?slug=${p.slug}">
+          <div class="card-media-stage" data-card-id="${p.id}" data-media-index="0">
             ${cover
-              ? isVideoCover
-                ? `<video src="${cover}" muted loop preload="metadata" playsinline></video>`
-                : `<img src="${cover}" alt="${p.name}" loading="lazy" />`
+              ? cover.type === "video"
+                ? `<video src="${cover.url}" muted loop autoplay preload="metadata" playsinline></video>`
+                : `<a href="/product?slug=${p.slug}"><img src="${cover.url}" alt="${p.name}" loading="lazy" /></a>`
               : ""}
-          </a>
+          </div>
+          ${mediaCount > 1 ? `
+            <button type="button" class="card-media-arrow card-media-prev" data-card-id="${p.id}" aria-label="Previous media">‹</button>
+            <button type="button" class="card-media-arrow card-media-next" data-card-id="${p.id}" aria-label="Next media">›</button>
+            <span class="card-media-counter" data-card-id="${p.id}">1/${mediaCount}</span>
+          ` : ""}
           ${imageDots}
           <div class="product-actions">
             <button class="product-action-btn quickview-btn" data-id="${p.id}" aria-label="Quick view">
@@ -293,6 +301,34 @@ const UI = {
 
   bindProductCardEvents() {
     document.addEventListener("click", (e) => {
+      const cardArrow = e.target.closest(".card-media-arrow");
+      if (cardArrow) {
+        e.preventDefault();
+        e.stopPropagation();
+        const card = cardArrow.closest(".product-card");
+        const product = window.__PRODUCTS?.find((p) => p.id === card?.dataset.id);
+        if (!product) return;
+        const media = [
+          ...(Array.isArray(product.images) ? product.images.filter(Boolean).map((url) => ({ type: "image", url })) : []),
+          ...(Array.isArray(product.videos) ? product.videos.filter(Boolean).map((url) => ({ type: "video", url })) : []),
+        ];
+        if (media.length < 2) return;
+        const stage = card.querySelector(".card-media-stage");
+        const current = Number(stage.dataset.mediaIndex || 0);
+        const direction = cardArrow.classList.contains("card-media-next") ? 1 : -1;
+        const next = (current + direction + media.length) % media.length;
+        stage.dataset.mediaIndex = String(next);
+        stage.querySelectorAll("video").forEach((video) => video.pause());
+        const item = media[next];
+        stage.innerHTML = item.type === "video"
+          ? `<video src="${item.url}" muted loop autoplay preload="metadata" playsinline></video>`
+          : `<a href="/product?slug=${product.slug}"><img src="${item.url}" alt="${product.name}" loading="lazy" /></a>`;
+        const counter = card.querySelector(".card-media-counter");
+        if (counter) counter.textContent = `${next + 1}/${media.length}`;
+        card.querySelectorAll(".image-dot").forEach((dot, i) => dot.classList.toggle("active", i === next));
+        stage.querySelector("video")?.play().catch(() => {});
+        return;
+      }
       const addBtn = e.target.closest(".add-to-cart-btn");
       if (addBtn) {
         e.preventDefault();

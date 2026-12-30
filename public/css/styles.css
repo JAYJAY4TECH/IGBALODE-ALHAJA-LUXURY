@@ -1341,6 +1341,61 @@ img, video { max-width: 100%; height: auto; display: block; }
   pointer-events: none;
 }
 
+.card-media-stage,
+.card-media-stage > a {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.card-media-stage img,
+.card-media-stage video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  pointer-events: none;
+}
+.card-media-arrow {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 6;
+  width: 36px;
+  height: 36px;
+  border: none;
+  border-radius: 50%;
+  background: rgba(10, 10, 10, 0.68);
+  color: #fff;
+  font-size: 1.25rem;
+  line-height: 1;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  opacity: 1;
+}
+.card-media-prev { left: 0.65rem; }
+.card-media-next { right: 0.65rem; }
+.card-media-counter {
+  position: absolute;
+  left: 50%;
+  bottom: 0.55rem;
+  transform: translateX(-50%);
+  z-index: 6;
+  min-width: 42px;
+  text-align: center;
+  padding: 0.2rem 0.45rem;
+  border-radius: 999px;
+  background: rgba(10, 10, 10, 0.68);
+  color: #fff;
+  font-size: 0.68rem;
+  letter-spacing: 0.04em;
+}
+@media (max-width: 640px) {
+  .card-media-arrow { width: 32px; height: 32px; font-size: 1.1rem; }
+  .card-media-prev { left: 0.45rem; }
+  .card-media-next { right: 0.45rem; }
+}
+
 .gallery-main video,
 .modal-media video,
 .product-media video {
