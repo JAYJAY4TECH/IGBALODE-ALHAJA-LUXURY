@@ -27,7 +27,7 @@
   document.getElementById("categories").innerHTML = categories
     .map(
       (c, i) => `
-      <a href="/shop.html?category=${encodeURIComponent(c.name)}" class="cat-card reveal reveal-delay-${i + 1}">
+      <a href="/shop?category=${encodeURIComponent(c.name)}" class="cat-card reveal reveal-delay-${i + 1}">
         <img src="${c.image}" alt="${c.name}" loading="lazy" />
         <div class="cat-card-label">
           <h3>${c.name}</h3>

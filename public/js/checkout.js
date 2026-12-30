@@ -3,8 +3,7 @@
   UI.renderNavbar("Checkout");
   UI.renderFooter();
 
-  const DELIVERY_FEE = 5000;
-  const FREE_THRESHOLD = 150000;
+  const DELIVERY_FEE = 0;
 
   function renderSummary() {
     const cart = Store.getCart();
@@ -14,13 +13,13 @@
       summaryEl.innerHTML = `
         <h3>Your cart is empty</h3>
         <p style="color:#8a8378;font-size:0.88rem;margin-bottom:1rem">Add items to proceed to checkout.</p>
-        <a href="/shop.html" class="btn btn-gold btn-block" style="justify-content:center">Shop Now</a>`;
+        <a href="/shop" class="btn btn-gold btn-block" style="justify-content:center">Shop Now</a>`;
       return;
     }
 
     const subtotal = Store.cartSubtotal();
-    const delivery = subtotal >= FREE_THRESHOLD ? 0 : DELIVERY_FEE;
-    const total = subtotal + delivery;
+    const delivery = DELIVERY_FEE;
+    const total = subtotal;
 
     summaryEl.innerHTML = `
       <h3>Order Summary</h3>
@@ -36,7 +35,7 @@
           .join("")}
       </div>
       <div class="summary-row"><span>Subtotal</span><span>${window.CONFIG.formatPrice(subtotal)}</span></div>
-      <div class="summary-row"><span>Delivery</span><span>${delivery === 0 ? "Free" : window.CONFIG.formatPrice(delivery)}</span></div>
+      <div class="summary-row"><span>Delivery</span><span>Free</span></div>
       <div class="summary-row total"><span>Total</span><span>${window.CONFIG.formatPrice(total)}</span></div>
     `;
     return { cart, subtotal, delivery, total };
@@ -101,8 +100,8 @@
     if (!cart.length) { UI.toast("Your cart is empty"); return; }
 
     const subtotal = Store.cartSubtotal();
-    const delivery = subtotal >= FREE_THRESHOLD ? 0 : DELIVERY_FEE;
-    const total = subtotal + delivery;
+    const delivery = DELIVERY_FEE;
+    const total = subtotal;
 
     if (data.payment === "paystack" && !window.CONFIG.paystackPublicKey) {
       UI.toast("Paystack is not configured yet — please use WhatsApp.");
@@ -219,9 +218,9 @@
         <div style="font-size:1.6rem;font-family:'Playfair Display',serif;font-weight:700;letter-spacing:0.15em;color:var(--gold-dark);margin-bottom:1.5rem">${code}</div>
         <p style="font-size:0.85rem;color:#8a8378;margin-bottom:1.5rem">Total: <strong>${window.CONFIG.formatPrice(total)}</strong></p>
         <div style="display:flex;flex-direction:column;gap:0.75rem">
-          <a href="/track.html?code=${code}" class="btn btn-gold" style="justify-content:center">Track Your Order</a>
+          <a href="/track?code=${code}" class="btn btn-gold" style="justify-content:center">Track Your Order</a>
           <a href="${whatsappUrl}" target="_blank" rel="noopener" class="btn btn-outline" style="justify-content:center">Continue to WhatsApp</a>
-          <a href="/shop.html" class="btn btn-outline" style="justify-content:center">Continue Shopping</a>
+          <a href="/shop" class="btn btn-outline" style="justify-content:center">Continue Shopping</a>
         </div>
         <p style="font-size:0.75rem;color:#8a8378;margin-top:1.5rem">Save your tracking code to check status anytime.</p>
       </div>

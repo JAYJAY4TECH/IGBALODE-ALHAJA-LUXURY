@@ -198,28 +198,20 @@
               </select>
             </div>
           </div>
-          <div class="row three" style="margin-top:1rem">
+          <div style="margin-top:1rem">
             <div>
               <label>Price (₦) *</label>
               <input type="number" id="pPrice" required min="0" placeholder="85000" />
             </div>
-            <div>
-              <label>Old Price (optional)</label>
-              <input type="number" id="pOldPrice" min="0" placeholder="110000" />
-            </div>
-            <div>
-              <label>Badge (optional)</label>
-              <input type="text" id="pBadge" placeholder="Best Seller / New" />
-            </div>
           </div>
           <div class="row two" style="margin-top:1rem">
             <div>
-              <label>Colours (comma-separated)</label>
-              <input type="text" id="pColors" placeholder="Black, Gold, Cream" />
+              <label>Colours</label>
+              <input type="text" id="pColors" />
             </div>
             <div>
-              <label>Sizes (comma-separated)</label>
-              <input type="text" id="pSizes" placeholder="S, M, L, XL" />
+              <label>Sizes</label>
+              <input type="text" id="pSizes" />
             </div>
           </div>
           <div style="margin-top:1rem">
@@ -233,6 +225,14 @@
               <input type="file" id="fileInput" accept="image/*" multiple style="display:none" />
             </div>
             <div class="preview-grid" id="previewGrid"></div>
+          </div>
+          <div style="margin-top:1.25rem">
+            <label>Product Videos</label>
+            <div class="upload-zone" id="videoUploadZone">
+              <p>🎬 Upload Videos (max 6, up to 200 MB each)</p>
+              <input type="file" id="videoFileInput" accept="video/mp4,video/webm,video/quicktime,video/x-matroska" multiple style="display:none" />
+            </div>
+            <div class="preview-grid" id="videoPreviewGrid"></div>
           </div>
           <div style="display:flex;gap:0.75rem;margin-top:1.5rem;flex-wrap:wrap">
             <button type="submit" class="btn btn-gold" id="saveProductBtn">Save Product</button>
@@ -295,6 +295,166 @@
   <script src="/js/ui.js"></script>
   <script src="/js/admin.js"></script>
   <script>
+    let uploadedVideos = [];
+    let uploadedVideoMeta = [];
+
+    const videoUploadZone = document.getElementById("videoUploadZone");
+    const videoFileInput = document.getElementById("videoFileInput");
+    const videoPreviewGrid = document.getElementById("videoPreviewGrid");
+
+    videoUploadZone.addEventListener("click", () => videoFileInput.click());
+    videoUploadZone.addEventListener("dragover", (e) => {
+      e.preventDefault();
+      videoUploadZone.classList.add("drag");
+    });
+    videoUploadZone.addEventListener("dragleave", () => videoUploadZone.classList.remove("drag"));
+    videoUploadZone.addEventListener("drop", (e) => {
+      e.preventDefault();
+      videoUploadZone.classList.remove("drag");
+      handleVideoFiles(e.dataTransfer.files);
+    });
+    videoFileInput.addEventListener("change", (e) => handleVideoFiles(e.target.files));
+
+    function formatFileSize(bytes) {
+      if (bytes >= 1024 * 1024 * 1024) return `${(bytes / 1024 / 1024 / 1024).toFixed(1)} GB`;
+      return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+    }
+
+    function renderVideoPreviews() {
+      videoPreviewGrid.innerHTML = uploadedVideos.map((url, i) => {
+        const meta = uploadedVideoMeta[i] || { name: url.split("/").pop(), size: "" };
+        return `
+          <div>
+            <div class="video-preview-item">
+              <video src="${url}" muted preload="metadata"></video>
+              <button type="button" class="remove-video" data-video-index="${i}" aria-label="Remove video">×</button>
+            </div>
+            <div class="video-meta">${meta.name}${meta.size ? ` · ${meta.size}` : ""}</div>
+          </div>
+        `;
+      }).join("");
+      videoPreviewGrid.querySelectorAll(".remove-video").forEach((button) => {
+        button.addEventListener("click", () => {
+          const i = Number(button.dataset.videoIndex);
+          uploadedVideos.splice(i, 1);
+          uploadedVideoMeta.splice(i, 1);
+          renderVideoPreviews();
+        });
+      });
+    }
+
+    async function handleVideoFiles(files) {
+      const selected = Array.from(files);
+      if (!selected.length) return;
+      if (uploadedVideos.length + selected.length > 6) {
+        UI.toast("You can upload up to 6 videos");
+        return;
+      }
+      const fd = new FormData();
+      selected.forEach((file) => fd.append("videos", file));
+      try {
+        const token = localStorage.getItem("igb_admin_token");
+        const res = await fetch(`${window.CONFIG.apiBase}/api/admin/upload`, {
+          method: "POST",
+          headers: token ? { Authorization: token } : {},
+          body: fd,
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Video upload failed");
+        uploadedVideos = [...uploadedVideos, ...(data.videos || [])];
+        uploadedVideoMeta = [
+          ...uploadedVideoMeta,
+          ...selected.map((file) => ({ name: file.name, size: formatFileSize(file.size) })),
+        ];
+        renderVideoPreviews();
+        UI.toast(`${(data.videos || []).length} video(s) uploaded`);
+      } catch (err) {
+        UI.toast(err.message || "Video upload failed");
+      }
+      videoFileInput.value = "";
+    }
+
+    const productForm = document.getElementById("productForm");
+    productForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+
+      const images = Array.from(document.querySelectorAll("#previewGrid img"))
+        .map((img) => img.getAttribute("src"))
+        .filter(Boolean);
+      if (!images.length) {
+        UI.toast("Please upload at least one image");
+        return;
+      }
+
+      const parseList = (value) =>
+        value.split(/[,\s]+/).map((item) => item.trim()).filter(Boolean);
+      const payload = {
+        id: document.getElementById("pId").value || undefined,
+        name: document.getElementById("pName").value.trim(),
+        category: document.getElementById("pCategory").value,
+        price: document.getElementById("pPrice").value,
+        colors: parseList(document.getElementById("pColors").value),
+        sizes: parseList(document.getElementById("pSizes").value),
+        description: document.getElementById("pDescription").value.trim(),
+        images,
+        videos: uploadedVideos,
+        isNew: true,
+      };
+
+      try {
+        const token = localStorage.getItem("igb_admin_token");
+        const res = await fetch(`${window.CONFIG.apiBase}/api/admin/products`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            ...(token ? { Authorization: token } : {}),
+          },
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Product save failed");
+        UI.toast("Product saved ✓");
+        productForm.reset();
+        document.getElementById("pId").value = "";
+        document.getElementById("previewGrid").innerHTML = "";
+        uploadedVideos = [];
+        uploadedVideoMeta = [];
+        renderVideoPreviews();
+        if (typeof loadProducts === "function") loadProducts();
+        if (typeof loadStats === "function") loadStats();
+      } catch (err) {
+        UI.toast(err.message || "Product save failed");
+      }
+    }, true);
+
+    document.getElementById("resetFormBtn").addEventListener("click", () => {
+      uploadedVideos = [];
+      uploadedVideoMeta = [];
+      renderVideoPreviews();
+    });
+
+    window.editProduct = async (id) => {
+      const res = await fetch(`${window.CONFIG.apiBase}/api/products`);
+      const all = await res.json();
+      const p = all.find((x) => x.id === id);
+      if (!p) return;
+      document.getElementById("pId").value = p.id;
+      document.getElementById("pName").value = p.name;
+      document.getElementById("pCategory").value = p.category;
+      document.getElementById("pPrice").value = p.price;
+      document.getElementById("pColors").value = (p.colors || []).join(", ");
+      document.getElementById("pSizes").value = (p.sizes || []).join(", ");
+      document.getElementById("pDescription").value = p.description || "";
+      document.getElementById("previewGrid").innerHTML = (p.images || []).map((url) => `
+        <div class="preview-item"><img src="${url}" alt="preview" /></div>
+      `).join("");
+      uploadedVideos = [...(p.videos || [])];
+      uploadedVideoMeta = uploadedVideos.map((url) => ({ name: url.split("/").pop(), size: "" }));
+      renderVideoPreviews();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    };
+
     document.getElementById("refreshOrdersBtn").addEventListener("click", () => {
       if (typeof loadOrders === "function") loadOrders();
     });

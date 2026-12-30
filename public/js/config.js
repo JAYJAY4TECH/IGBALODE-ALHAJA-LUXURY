@@ -5,8 +5,8 @@ const FALLBACK_CONFIG = {
   businessName: "IGBALODE ALHAJA LUXURY WEARS",
   brandTag: "Elegance redefined, Pure sophistication",
   slogan: "Elegance redefined, Pure sophistication",
-  whatsapp: "2348075309913",
-  whatsappList: ["2348075309913", "2348131989317"],
+  whatsapp: "2348140361307",
+  whatsappList: ["2348140361307"],
   phone: "+2348075309913, +2348131989317",
   phoneList: ["+2348075309913", "+2348131989317"],
   email: "hello@igbalodealhaja.com",        // PLACEHOLDER

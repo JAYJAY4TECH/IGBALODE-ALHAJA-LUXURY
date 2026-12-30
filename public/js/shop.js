@@ -105,15 +105,64 @@
   });
 
   function openQuickView(p) {
-    qvImage.onerror = null;
-    if (p.images?.[0]) {
-      qvImage.src = p.images[0];
-      qvImage.hidden = false;
-    } else {
-      qvImage.removeAttribute("src");
-      qvImage.hidden = true;
+    const media = [
+      ...(Array.isArray(p.images) ? p.images.filter(Boolean).map((url) => ({ type: "image", url })) : []),
+      ...(Array.isArray(p.videos) ? p.videos.filter(Boolean).map((url) => ({ type: "video", url })) : []),
+    ];
+    const modalMedia = document.querySelector("#quickView .modal-media");
+    let quickIndex = 0;
+    let quickSwipeStart = null;
+
+    function renderQuickMedia(index) {
+      if (!media.length) {
+        modalMedia.innerHTML = '<div class="gallery-image-blank" aria-hidden="true"></div>';
+        return;
+      }
+      modalMedia.querySelectorAll("video").forEach((video) => video.pause());
+      quickIndex = (index + media.length) % media.length;
+      const item = media[quickIndex];
+      modalMedia.innerHTML = `
+        ${item.type === "image"
+          ? `<img src="${item.url}" alt="${p.name}" />`
+          : `<video src="${item.url}" controls playsinline preload="metadata"></video><span class="video-badge">▶ Video</span>`}
+        ${media.length > 1 ? `
+          <button type="button" class="media-arrow prev" aria-label="Previous media">‹</button>
+          <button type="button" class="media-arrow next" aria-label="Next media">›</button>
+          <div class="media-dots">
+            ${media.map((_, i) => `<button type="button" class="media-dot ${i === quickIndex ? "active" : ""}" data-qv-dot="${i}" aria-label="Go to media ${i + 1}"></button>`).join("")}
+          </div>
+        ` : ""}
+        ${media.length > 1 ? `
+          <div class="gallery-thumbs qv-thumbs">
+            ${media.map((thumb, i) => `
+              <div class="gallery-thumb ${i === quickIndex ? "active" : ""}" data-qv-thumb="${i}">
+                ${thumb.type === "image"
+                  ? `<img src="${thumb.url}" alt="${p.name} ${i + 1}" />`
+                  : `<video src="${thumb.url}" muted preload="metadata"></video><span class="play-overlay">▶</span>`}
+              </div>
+            `).join("")}
+          </div>
+        ` : ""}
+      `;
+      modalMedia.querySelector(".media-arrow.prev")?.addEventListener("click", () => renderQuickMedia(quickIndex - 1));
+      modalMedia.querySelector(".media-arrow.next")?.addEventListener("click", () => renderQuickMedia(quickIndex + 1));
+      modalMedia.querySelectorAll(".media-dot").forEach((dot) =>
+        dot.addEventListener("click", () => renderQuickMedia(Number(dot.dataset.qvDot)))
+      );
+      modalMedia.querySelectorAll("[data-qv-thumb]").forEach((thumb) =>
+        thumb.addEventListener("click", () => renderQuickMedia(Number(thumb.dataset.qvThumb)))
+      );
     }
-    qvImage.alt = p.name;
+
+    renderQuickMedia(0);
+    modalMedia.onpointerdown = (e) => { quickSwipeStart = e.clientX; };
+    modalMedia.onpointerup = (e) => {
+      if (quickSwipeStart === null) return;
+      const distance = e.clientX - quickSwipeStart;
+      quickSwipeStart = null;
+      if (distance <= -40) renderQuickMedia(quickIndex + 1);
+      if (distance >= 40) renderQuickMedia(quickIndex - 1);
+    };
     qvBody.innerHTML = `
       <span class="product-cat">${p.category}</span>
       <h2 style="font-size:1.6rem;margin-bottom:0.75rem">${p.name}</h2>
@@ -132,7 +181,7 @@
       </div>
       <div style="display:flex;gap:0.75rem;flex-wrap:wrap;margin-top:auto">
         <button class="btn btn-gold" id="qvAdd">Add to Cart</button>
-        <a href="/product.html?slug=${p.slug}" class="btn btn-outline">View Details</a>
+        <a href="/product?slug=${p.slug}" class="btn btn-outline">View Details</a>
       </div>
     `;
     // Option toggle

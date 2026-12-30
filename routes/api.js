@@ -119,7 +119,12 @@ const writeJSON = (file, data) =>
 function getAllProducts() {
   const custom = readJSON(PRODUCTS_JSON, []);
   const customIds = new Set(custom.map((p) => p.id));
-  return [...custom, ...sampleProducts.filter((p) => !customIds.has(p.id))];
+  return [
+    ...custom.map((p) => ({ ...p, videos: Array.isArray(p.videos) ? p.videos : [] })),
+    ...sampleProducts
+      .filter((p) => !customIds.has(p.id))
+      .map((p) => ({ ...p, videos: Array.isArray(p.videos) ? p.videos : [] })),
+  ];
 }
 
 // ---------- Multer upload ----------
@@ -133,10 +138,12 @@ const storage = multer.diskStorage({
 });
 const upload = multer({
   storage,
-  limits: { fileSize: 5 * 1024 * 1024 },
+  limits: { fileSize: 200 * 1024 * 1024 },
   fileFilter: (req, file, cb) => {
-    if (/image\/(jpeg|png|webp|jpg)/.test(file.mimetype)) cb(null, true);
-    else cb(new Error("Only image files are allowed"));
+    const allowedImages = ["image/jpeg", "image/png", "image/webp"];
+    const allowedVideos = ["video/mp4", "video/webm", "video/quicktime", "video/x-matroska"];
+    if (allowedImages.includes(file.mimetype) || allowedVideos.includes(file.mimetype)) cb(null, true);
+    else cb(new Error("Only image and supported video files are allowed"));
   },
 });
 
@@ -163,11 +170,8 @@ router.get("/config", (req, res) => {
     businessName: "IGBALODE ALHAJA LUXURY WEARS",
     brandTag: "Elegance redefined, Pure sophistication",
     slogan: "Elegance redefined, Pure sophistication",
-    whatsapp: String(process.env.WHATSAPP_NUMBER || "2348075309913").replace(/\D/g, ""),
-    whatsappList: (process.env.WHATSAPP_NUMBERS || "2348075309913,2348131989317")
-      .split(",")
-      .map((number) => number.trim().replace(/\D/g, ""))
-      .filter(Boolean),
+    whatsapp: String(process.env.WHATSAPP_NUMBER || "2348140361307").replace(/\D/g, ""),
+    whatsappList: ["2348140361307"],
     phone: process.env.PHONE || "+2348075309913, +2348131989317",
     phoneList: (process.env.PHONE || "+2348075309913, +2348131989317")
       .split(",")
@@ -294,6 +298,7 @@ router.post("/orders", async (req, res) => {
     Number(subtotal) < 0 ||
     !Number.isFinite(Number(delivery)) ||
     Number(delivery) < 0 ||
+    Math.round(Number(delivery)) !== 0 ||
     !Number.isFinite(Number(total)) ||
     Number(total) < 0 ||
     !items.every(
@@ -414,9 +419,21 @@ router.get("/admin/stats", adminAuth, async (req, res) => {
   }
 });
 
-router.post("/admin/upload", adminAuth, upload.array("images", 6), (req, res) => {
-  const urls = (req.files || []).map((f) => `/api/uploads/${f.filename}`);
-  res.json({ ok: true, urls });
+router.post("/admin/upload", adminAuth, upload.fields([
+  { name: "images", maxCount: 6 },
+  { name: "videos", maxCount: 6 },
+]), (req, res) => {
+  const files = req.files || {};
+  const oversizedImage = (files.images || []).find((file) => file.size > 5 * 1024 * 1024);
+  if (oversizedImage) {
+    (files.images || []).concat(files.videos || []).forEach((file) => {
+      fs.unlink(file.path, () => {});
+    });
+    return res.status(413).json({ error: "Each image must be 5 MB or smaller" });
+  }
+  const urls = (files.images || []).map((f) => `/api/uploads/${f.filename}`);
+  const videos = (files.videos || []).map((f) => `/api/uploads/${f.filename}`);
+  res.json({ ok: true, urls, videos });
 });
 
 router.post("/admin/products", adminAuth, (req, res) => {
@@ -443,9 +460,14 @@ router.post("/admin/products", adminAuth, (req, res) => {
 
   const parseList = (v) =>
     Array.isArray(v)
-      ? v
+      ? v.flatMap((item) =>
+          String(item || "")
+            .split(/[,\s]+/)
+            .map((s) => s.trim())
+            .filter(Boolean)
+        )
       : String(v || "")
-          .split(",")
+          .split(/[,\s]+/)
           .map((s) => s.trim())
           .filter(Boolean);
 
@@ -467,6 +489,7 @@ router.post("/admin/products", adminAuth, (req, res) => {
     sizes: parseList(p.sizes),
     description: p.description || "",
     images,
+    videos: parseList(p.videos),
   };
 
   const idx = list.findIndex((x) => x.id === id);

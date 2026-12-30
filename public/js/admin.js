@@ -97,15 +97,18 @@ window.removeImage = (i) => { uploadedImages.splice(i, 1); renderPreviews(); };
 document.getElementById("productForm").addEventListener("submit", async (e) => {
   e.preventDefault();
   if (!uploadedImages.length) { toast("Please upload at least one image"); return; }
+  const parseList = (value) =>
+    value
+      .split(/[,\s]+/)
+      .map((item) => item.trim())
+      .filter(Boolean);
   const payload = {
     id: document.getElementById("pId").value || undefined,
     name: document.getElementById("pName").value.trim(),
     category: document.getElementById("pCategory").value,
     price: document.getElementById("pPrice").value,
-    oldPrice: document.getElementById("pOldPrice").value || null,
-    badge: document.getElementById("pBadge").value || null,
-    colors: document.getElementById("pColors").value,
-    sizes: document.getElementById("pSizes").value,
+    colors: parseList(document.getElementById("pColors").value),
+    sizes: parseList(document.getElementById("pSizes").value),
     description: document.getElementById("pDescription").value.trim(),
     images: uploadedImages,
     isNew: true,
@@ -136,8 +139,6 @@ window.editProduct = async (id) => {
   document.getElementById("pName").value = p.name;
   document.getElementById("pCategory").value = p.category;
   document.getElementById("pPrice").value = p.price;
-  document.getElementById("pOldPrice").value = p.oldPrice || "";
-  document.getElementById("pBadge").value = p.badge || "";
   document.getElementById("pColors").value = (p.colors || []).join(", ");
   document.getElementById("pSizes").value = (p.sizes || []).join(", ");
   document.getElementById("pDescription").value = p.description || "";

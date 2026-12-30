@@ -3,8 +3,7 @@
   UI.renderNavbar("Cart");
   UI.renderFooter();
 
-  const DELIVERY_FEE = 5000;
-  const FREE_THRESHOLD = 150000;
+  const DELIVERY_FEE = 0;
 
   function render() {
     const cart = Store.getCart();
@@ -17,7 +16,7 @@
           ${Icons.cartEmpty}
           <h3>Your cart is empty</h3>
           <p>Discover our luxury collection and find something you love.</p>
-          <a href="/shop.html" class="btn btn-gold">Continue Shopping</a>
+          <a href="/shop" class="btn btn-gold">Continue Shopping</a>
         </div>`;
       return;
     }
@@ -29,10 +28,10 @@
             (item) => `
           <div class="cart-item" data-key="${item.key}">
             <div class="cart-item-media">
-              ${item.image ? `<a href="/product.html?slug=${item.slug}"><img src="${item.image}" alt="${item.name}" /></a>` : ""}
+              ${item.image ? `<a href="/product?slug=${item.slug}"><img src="${item.image}" alt="${item.name}" /></a>` : ""}
             </div>
             <div class="cart-item-info">
-              <h3><a href="/product.html?slug=${item.slug}">${item.name}</a></h3>
+              <h3><a href="/product?slug=${item.slug}">${item.name}</a></h3>
               <p class="meta">${item.size ? "Size: " + item.size : ""}${item.color ? " · " + item.color : ""}</p>
               <span class="cart-item-price">${window.CONFIG.formatPrice(item.price)}</span>
             </div>
@@ -51,21 +50,16 @@
     `;
 
     const subtotal = Store.cartSubtotal();
-    const delivery = subtotal >= FREE_THRESHOLD ? 0 : DELIVERY_FEE;
-    const total = subtotal + delivery;
+    const delivery = DELIVERY_FEE;
+    const total = subtotal;
 
     summaryEl.innerHTML = `
       <h3>Order Summary</h3>
       <div class="summary-row"><span>Subtotal</span><span>${window.CONFIG.formatPrice(subtotal)}</span></div>
-      <div class="summary-row"><span>Delivery</span><span>${delivery === 0 ? "Free" : window.CONFIG.formatPrice(delivery)}</span></div>
+      <div class="summary-row"><span>Delivery</span><span>Free</span></div>
       <div class="summary-row total"><span>Total</span><span>${window.CONFIG.formatPrice(total)}</span></div>
-      ${
-        delivery > 0
-          ? `<p style="font-size:0.78rem;color:#8a8378;margin-top:0.75rem">Add ${window.CONFIG.formatPrice(FREE_THRESHOLD - subtotal)} more to unlock free delivery.</p>`
-          : `<p style="font-size:0.78rem;color:var(--gold-dark);margin-top:0.75rem">✓ You've unlocked free delivery!</p>`
-      }
-      <a href="/checkout.html" class="btn btn-gold btn-block" style="margin-top:1.25rem;justify-content:center">Proceed to Checkout</a>
-      <a href="/shop.html" class="btn btn-outline btn-block" style="margin-top:0.75rem;justify-content:center">Continue Shopping</a>
+      <a href="/checkout" class="btn btn-gold btn-block" style="margin-top:1.25rem;justify-content:center">Proceed to Checkout</a>
+      <a href="/shop" class="btn btn-outline btn-block" style="margin-top:0.75rem;justify-content:center">Continue Shopping</a>
     `;
 
     // Bind

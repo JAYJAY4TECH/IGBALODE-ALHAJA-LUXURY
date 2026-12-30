@@ -26,11 +26,11 @@ const Icons = {
 const UI = {
   renderNavbar(active = "") {
     const links = [
-      { href: "/index.html", label: "Home" },
-      { href: "/shop.html", label: "Shop" },
-      { href: "/about.html", label: "About Us" },
-      { href: "/contact.html", label: "Contact" },
-      { href: "/track.html", label: "Track Order" },
+      { href: "/", label: "Home" },
+      { href: "/shop", label: "Shop" },
+      { href: "/about", label: "About Us" },
+      { href: "/contact", label: "Contact" },
+      { href: "/track", label: "Track Order" },
     ];
     const linkHtml = links
       .map((l) => `<a href="${l.href}" class="${active === l.label ? "active" : ""}">${l.label}</a>`)
@@ -47,15 +47,15 @@ const UI = {
       </div>
       <header class="navbar" id="navbar">
         <div class="container nav-inner">
-          <a href="/index.html" class="brand">
+          <a href="/" class="brand">
             <span class="brand-logo" aria-hidden="true">IA</span>
             <span class="brand-text"><span class="brand-name">IGBALODE ALHAJA</span><span class="brand-tag">LUXURY WEARS</span></span>
           </a>
           <nav class="nav-links">${linkHtml}</nav>
           <div class="nav-actions">
-            <a href="/shop.html" class="icon-btn" aria-label="Search">${Icons.search}</a>
-            <a href="/wishlist.html" class="icon-btn" aria-label="Wishlist">${Icons.heart}</a>
-            <a href="/cart.html" class="icon-btn" aria-label="Cart">
+            <a href="/shop" class="icon-btn" aria-label="Search">${Icons.search}</a>
+            <a href="/wishlist" class="icon-btn" aria-label="Wishlist">${Icons.heart}</a>
+            <a href="/cart" class="icon-btn" aria-label="Cart">
               ${Icons.cart}
               <span class="cart-count hidden" id="cartCount">0</span>
             </a>
@@ -73,8 +73,8 @@ const UI = {
         </div>
         <nav class="mobile-nav-links">
           ${links.map((l) => `<a href="${l.href}">${l.label}</a>`).join("")}
-          <a href="/wishlist.html">Wishlist</a>
-          <a href="/track.html">Track Order</a>
+          <a href="/wishlist">Wishlist</a>
+          <a href="/track">Track Order</a>
         </nav>
         <div class="mobile-nav-foot">
           <p>Elegance redefined, Pure sophistication.</p>
@@ -140,20 +140,20 @@ const UI = {
             <div>
               <h4>Shop</h4>
               <ul>
-                <li><a href="/shop.html?category=Luxury%20Abaya">Luxury Abaya</a></li>
-                <li><a href="/shop.html?category=Dubai%20Abaya">Dubai Abaya</a></li>
-                <li><a href="/shop.html?category=Hijab">Hijab</a></li>
-                <li><a href="/shop.html?category=Turkey%20Wears">Turkey Wears</a></li>
+                <li><a href="/shop?category=Luxury%20Abaya">Luxury Abaya</a></li>
+                <li><a href="/shop?category=Dubai%20Abaya">Dubai Abaya</a></li>
+                <li><a href="/shop?category=Hijab">Hijab</a></li>
+                <li><a href="/shop?category=Turkey%20Wears">Turkey Wears</a></li>
               </ul>
             </div>
             <div>
               <h4>Company</h4>
               <ul>
-                <li><a href="/about.html">About Us</a></li>
-                <li><a href="/contact.html">Contact</a></li>
-                <li><a href="/cart.html">Cart</a></li>
-                <li><a href="/wishlist.html">Wishlist</a></li>
-                <li><a href="/track.html">Track Order</a></li>
+                <li><a href="/about">About Us</a></li>
+                <li><a href="/contact">Contact</a></li>
+                <li><a href="/cart">Cart</a></li>
+                <li><a href="/wishlist">Wishlist</a></li>
+                <li><a href="/track">Track Order</a></li>
               </ul>
             </div>
             <div>
@@ -252,13 +252,21 @@ const UI = {
       ? `<span class="product-badge ${p.isNew ? "new" : ""}">${p.badge}</span>`
       : "";
     const img = p.images && p.images[0] ? p.images[0] : "";
+    const imageDots = p.images && p.images.length > 1
+      ? `<div class="image-dots">${p.images.slice(0, 4).map((_, i) => `<span class="image-dot ${i === 0 ? "active" : ""}"></span>`).join("")}</div>`
+      : "";
+    const videoIndicator = p.videos && p.videos.length > 0
+      ? `<span class="video-indicator" aria-label="${p.videos.length} video(s)">▶</span>`
+      : "";
     return `
       <article class="product-card reveal" data-id="${p.id}">
         <div class="product-media">
           ${badge}
-          <a href="/product.html?slug=${p.slug}">
+          ${videoIndicator}
+          <a href="/product?slug=${p.slug}">
             <img src="${img}" alt="${p.name}" loading="lazy" />
           </a>
+          ${imageDots}
           <div class="product-actions">
             <button class="product-action-btn wishlist-btn ${inWish ? "active" : ""}" data-id="${p.id}" aria-label="Wishlist">
               ${inWish ? Icons.heartFill : Icons.heart}
@@ -270,7 +278,7 @@ const UI = {
         </div>
         <div class="product-info">
           <span class="product-cat">${p.category}</span>
-          <a href="/product.html?slug=${p.slug}"><h3 class="product-name">${p.name}</h3></a>
+          <a href="/product?slug=${p.slug}"><h3 class="product-name">${p.name}</h3></a>
           <div class="product-price-row">
             <span class="product-price">${window.CONFIG.formatPrice(p.price)}</span>
             ${p.oldPrice ? `<span class="product-old">${window.CONFIG.formatPrice(p.oldPrice)}</span>` : ""}

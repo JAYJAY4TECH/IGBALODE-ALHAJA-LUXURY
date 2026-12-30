@@ -22,13 +22,18 @@
       <div class="empty-state" style="grid-column:1/-1">
         <h3>Product not found</h3>
         <p>This product may no longer be available.</p>
-        <a href="/shop.html" class="btn btn-gold">Continue Shopping</a>
+        <a href="/shop" class="btn btn-gold">Continue Shopping</a>
       </div>`;
     return;
   }
 
   document.title = `${product.name} — IGBALODE ALHAJA LUXURY WEARS`;
   const productImages = Array.isArray(product.images) ? product.images.filter(Boolean) : [];
+  const productVideos = Array.isArray(product.videos) ? product.videos.filter(Boolean) : [];
+  const media = [
+    ...productImages.map((url) => ({ type: "image", url })),
+    ...productVideos.map((url) => ({ type: "video", url })),
+  ];
 
   // Render detail
   const selected = {
@@ -40,14 +45,16 @@
   document.getElementById("productDetail").innerHTML = `
     <div class="reveal">
       <div class="gallery-main">
-        ${productImages[0] ? `<img id="galleryMain" src="${productImages[0]}" alt="${product.name}" />` : '<div class="gallery-image-blank" aria-hidden="true"></div>'}
+        <div id="galleryStage" class="gallery-stage"></div>
       </div>
       <div class="gallery-thumbs">
-        ${productImages
+        ${media
           .map(
-            (img, i) => `
-          <div class="gallery-thumb ${i === 0 ? "active" : ""}" data-img="${img}">
-            <img src="${img}" alt="${product.name} ${i + 1}" />
+            (item, i) => `
+          <div class="gallery-thumb ${i === 0 ? "active" : ""}" data-media-index="${i}">
+            ${item.type === "image"
+              ? `<img src="${item.url}" alt="${product.name} ${i + 1}" />`
+              : `<video src="${item.url}" muted preload="metadata"></video><span class="play-overlay">▶</span>`}
           </div>`
           )
           .join("")}
@@ -100,13 +107,59 @@
   `;
 
   // Gallery
-  document.querySelectorAll(".gallery-thumb").forEach((t) =>
-    t.addEventListener("click", () => {
-      document.getElementById("galleryMain").src = t.dataset.img;
-      document.querySelectorAll(".gallery-thumb").forEach((x) => x.classList.remove("active"));
-      t.classList.add("active");
-    })
+  const galleryStage = document.getElementById("galleryStage");
+  let mediaIndex = 0;
+  let swipeStartX = null;
+
+  function renderMedia(index) {
+    if (!media.length) {
+      galleryStage.innerHTML = '<div class="gallery-image-blank" aria-hidden="true"></div>';
+      return;
+    }
+    galleryStage.querySelectorAll("video").forEach((video) => video.pause());
+    mediaIndex = (index + media.length) % media.length;
+    const item = media[mediaIndex];
+    galleryStage.innerHTML = `
+      ${item.type === "image"
+        ? `<img id="galleryMain" src="${item.url}" alt="${product.name}" />`
+        : `<video id="galleryVideo" src="${item.url}" controls playsinline preload="metadata"></video><span class="video-badge">▶ Video</span>`}
+      ${media.length > 1 ? `
+        <button type="button" class="media-arrow prev" aria-label="Previous media">‹</button>
+        <button type="button" class="media-arrow next" aria-label="Next media">›</button>
+        <div class="media-dots">
+          ${media.map((_, i) => `<button type="button" class="media-dot ${i === mediaIndex ? "active" : ""}" data-media-dot="${i}" aria-label="Go to media ${i + 1}"></button>`).join("")}
+        </div>
+      ` : ""}
+    `;
+    document.querySelectorAll(".gallery-thumb").forEach((thumb, i) =>
+      thumb.classList.toggle("active", i === mediaIndex)
+    );
+    galleryStage.querySelector(".media-arrow.prev")?.addEventListener("click", () => renderMedia(mediaIndex - 1));
+    galleryStage.querySelector(".media-arrow.next")?.addEventListener("click", () => renderMedia(mediaIndex + 1));
+    galleryStage.querySelectorAll(".media-dot").forEach((dot) =>
+      dot.addEventListener("click", () => renderMedia(Number(dot.dataset.mediaDot)))
+    );
+  }
+
+  renderMedia(0);
+  document.querySelectorAll(".gallery-thumb").forEach((thumb) =>
+    thumb.addEventListener("click", () => renderMedia(Number(thumb.dataset.mediaIndex)))
   );
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowLeft") renderMedia(mediaIndex - 1);
+    if (e.key === "ArrowRight") renderMedia(mediaIndex + 1);
+  });
+  galleryStage.addEventListener("pointerdown", (e) => { swipeStartX = e.clientX; });
+  galleryStage.addEventListener("pointermove", (e) => {
+    if (swipeStartX === null) return;
+  });
+  galleryStage.addEventListener("pointerup", (e) => {
+    if (swipeStartX === null) return;
+    const distance = e.clientX - swipeStartX;
+    swipeStartX = null;
+    if (distance <= -40) renderMedia(mediaIndex + 1);
+    if (distance >= 40) renderMedia(mediaIndex - 1);
+  });
 
   // Size / color
   document.querySelectorAll("#sizes .size-btn").forEach((b) =>
@@ -143,7 +196,7 @@
   document.getElementById("buyNow").addEventListener("click", () => {
     Store.addToCart(product, selected);
     UI.updateCartCount();
-    window.location.href = "/checkout.html";
+    window.location.href = "/checkout";
   });
 
   

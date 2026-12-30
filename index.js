@@ -37,6 +37,8 @@ app.use((err, req, res, next) => {
   return next(err);
 });
 
+app.get("/index.html", (req, res) => res.redirect(301, "/"));
+
 // Static frontend
 app.use(express.static(path.join(__dirname, "public"), {
   maxAge: "1d",
@@ -50,6 +52,23 @@ app.use(express.static(path.join(__dirname, "public"), {
     }
   },
 }));
+
+const cleanRoutes = {
+  "/shop": "shop.html",
+  "/product": "product.html",
+  "/cart": "cart.html",
+  "/checkout": "checkout.html",
+  "/about": "about.html",
+  "/contact": "contact.html",
+  "/wishlist": "wishlist.html",
+  "/track": "track.html",
+  "/admin": "admin.html",
+};
+Object.entries(cleanRoutes).forEach(([route, file]) => {
+  app.get(route, (req, res) => {
+    res.sendFile(path.join(__dirname, "public", file));
+  });
+});
 
 // SPA-ish fallback for clean URLs
 app.get(/.*/, (req, res) => {
