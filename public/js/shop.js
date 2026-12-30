@@ -23,7 +23,6 @@
     search: "",
     categories: initialCategory ? [initialCategory] : [],
     price: "all",
-    sort: "price-asc",
   };
 
   // --- Categories list ---
@@ -56,20 +55,13 @@
     render();
   });
 
-  document.getElementById("sortSelect").addEventListener("change", (e) => {
-    state.sort = e.target.value;
-    render();
-  });
-
   document.getElementById("clearFilters").addEventListener("click", () => {
     state.search = "";
     state.categories = [];
     state.price = "all";
-    state.sort = "price-asc";
     document.getElementById("searchInput").value = "";
     document.querySelectorAll("#categoryFilters input").forEach((i) => (i.checked = false));
     document.querySelector('input[name="price"][value="all"]').checked = true;
-    document.getElementById("sortSelect").value = "price-asc";
     render();
   });
 
@@ -249,9 +241,7 @@
       const [min, max] = state.price.split("-").map(Number);
       list = list.filter((p) => p.price >= min && p.price <= max);
     }
-    // Sort
-    if (state.sort === "price-asc") list.sort((a, b) => a.price - b.price);
-    else if (state.sort === "price-desc") list.sort((a, b) => b.price - a.price);
+    list.sort((a, b) => (Number(a.price) || 0) - (Number(b.price) || 0));
     return list;
   }
 

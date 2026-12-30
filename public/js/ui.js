@@ -247,10 +247,11 @@ const UI = {
     const badge = p.badge
       ? `<span class="product-badge ${p.isNew ? "new" : ""}">${p.badge}</span>`
       : "";
-    const img = p.images && p.images[0] ? p.images[0] : "";
-    const firstVideo = p.videos && p.videos[0] ? p.videos[0] : "";
-    const imageDots = p.images && p.images.length > 1
-      ? `<div class="image-dots">${p.images.slice(0, 4).map((_, i) => `<span class="image-dot ${i === 0 ? "active" : ""}"></span>`).join("")}</div>`
+    const cover = p.images && p.images.length ? p.images[0] : (p.videos && p.videos.length ? p.videos[0] : "");
+    const isVideoCover = !p.images?.length && !!p.videos?.length;
+    const mediaCount = (Array.isArray(p.images) ? p.images.length : 0) + (Array.isArray(p.videos) ? p.videos.length : 0);
+    const imageDots = mediaCount > 1
+      ? `<div class="image-dots">${Array.from({ length: Math.min(mediaCount, 4) }).map((_, i) => `<span class="image-dot ${i === 0 ? "active" : ""}"></span>`).join("")}</div>`
       : "";
     const videoIndicator = p.videos && p.videos.length > 0
       ? `<span class="video-indicator" aria-label="${p.videos.length} video(s)">▶</span>`
@@ -261,11 +262,11 @@ const UI = {
           ${badge}
           ${videoIndicator}
           <a href="/product?slug=${p.slug}">
-            ${img
-              ? `<img src="${img}" alt="${p.name}" loading="lazy" />`
-              : firstVideo
-                ? `<video src="${firstVideo}" muted preload="metadata" playsinline></video>`
-                : ""}
+            ${cover
+              ? isVideoCover
+                ? `<video src="${cover}" muted loop preload="metadata" playsinline></video>`
+                : `<img src="${cover}" alt="${p.name}" loading="lazy" />`
+              : ""}
           </a>
           ${imageDots}
           <div class="product-actions">

@@ -118,14 +118,22 @@ const readJSON = (file, fallback = []) => {
 const writeJSON = (file, data) =>
   fs.writeFileSync(file, JSON.stringify(data, null, 2), "utf8");
 
-function getAllProducts() {
-  const custom = readJSON(PRODUCTS_JSON, []);
+async function getAllProducts() {
+  const custom = await getProducts();
   const customIds = new Set(custom.map((p) => p.id));
   return [
-    ...custom.map((p) => ({ ...p, videos: Array.isArray(p.videos) ? p.videos : [] })),
+    ...custom.map((p) => ({
+      ...p,
+      images: Array.isArray(p.images) ? p.images : [],
+      videos: Array.isArray(p.videos) ? p.videos : [],
+    })),
     ...sampleProducts
       .filter((p) => !customIds.has(p.id))
-      .map((p) => ({ ...p, videos: Array.isArray(p.videos) ? p.videos : [] })),
+      .map((p) => ({
+        ...p,
+        images: Array.isArray(p.images) ? p.images : [],
+        videos: Array.isArray(p.videos) ? p.videos : [],
+      })),
   ];
 }
 
@@ -198,12 +206,12 @@ router.get("/config", (req, res) => {
   });
 });
 
-router.get("/products", (req, res) => {
-  res.json(getAllProducts());
+router.get("/products", async (req, res) => {
+  res.json(await getAllProducts());
 });
 
-router.get("/products/:slug", (req, res) => {
-  const product = getAllProducts().find((p) => p.slug === req.params.slug);
+router.get("/products/:slug", async (req, res) => {
+  const product = (await getAllProducts()).find((p) => p.slug === req.params.slug);
   if (!product) return res.status(404).json({ error: "Product not found" });
   res.json(product);
 });
