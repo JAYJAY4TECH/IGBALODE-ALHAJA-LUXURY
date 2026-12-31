@@ -151,14 +151,114 @@ uploadZone.addEventListener("drop", (e) => { e.preventDefault(); uploadZone.clas
 fileInput.addEventListener("change", (e) => handleFiles(e.target.files));
 
 async function handleFiles(files) {
-  const fd = new FormData();
-  Array.from(files).forEach((f) => fd.append("images", f));
+  const selected = Array.from(files);
+  if (!selected.length) return;
+  const saveButton = document.getElementById("saveProductBtn");
+  const progress = document.getElementById("imageUploadProgress");
+  const bar = document.getElementById("imageUploadBar");
+  const status = document.getElementById("imageUploadStatus");
+  progress.style.display = "block";
+  status.textContent = "Preparing and uploading images...";
+  window.__mediaUploadCount = (window.__mediaUploadCount || 0) + 1;
+  saveButton.disabled = true;
   try {
-    const data = await api("/api/admin/upload", { method: "POST", body: fd });
-    uploadedImages = [...uploadedImages, ...data.urls];
+    const compressed = await Promise.all(selected.map(compressImage));
+    const fd = new FormData();
+    compressed.forEach((file) => fd.append("images", file));
+    let data;
+    try {
+      data = await uploadBlobFiles(compressed, "images", bar, status);
+    } catch (blobError) {
+      const fdFallback = new FormData();
+      compressed.forEach((file) => fdFallback.append("images", file));
+      data = await uploadWithProgress("/api/admin/upload", fdFallback, bar, status);
+    }
+    uploadedImages = [...uploadedImages, ...(data.urls || [])];
     renderPreviews();
-    toast(`${data.urls.length} image(s) uploaded`);
-  } catch (e) { toast(e.message || "Upload failed"); }
+    status.textContent = "Images uploaded";
+    toast(`${(data.urls || []).length} image(s) uploaded`);
+  } catch (e) {
+    status.textContent = "Image upload failed";
+    toast(e.message || "Upload failed");
+  } finally {
+    window.__mediaUploadCount = Math.max(0, (window.__mediaUploadCount || 0) - 1);
+    saveButton.disabled = window.__mediaUploadCount > 0;
+  }
+}
+
+async function compressImage(file) {
+  if (!file.type.startsWith("image/")) return file;
+  if (file.size <= 500 * 1024) return file;
+  return new Promise((resolve) => {
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onload = () => {
+      const maxSide = 1200;
+      const scale = Math.min(1, maxSide / Math.max(img.naturalWidth, img.naturalHeight));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.round(img.naturalWidth * scale);
+      canvas.height = Math.round(img.naturalHeight * scale);
+      canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+      canvas.toBlob((blob) => {
+        URL.revokeObjectURL(url);
+        resolve(blob ? new File([blob], file.name.replace(/\.[^.]+$/, ".jpg"), { type: "image/jpeg" }) : file);
+      }, "image/jpeg", 0.82);
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      resolve(file);
+    };
+    img.src = url;
+  });
+}
+
+function uploadWithProgress(url, formData, bar, status) {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", `${window.CONFIG.apiBase}${url}`);
+    const token = getToken();
+    if (token) xhr.setRequestHeader("Authorization", token);
+    xhr.upload.onprogress = (event) => {
+      if (!event.lengthComputable) return;
+      const percent = Math.round((event.loaded / event.total) * 100);
+      bar.value = percent;
+      status.textContent = `Uploading... ${percent}%`;
+    };
+    xhr.onload = () => {
+      try {
+        const data = JSON.parse(xhr.responseText);
+        if (xhr.status >= 200 && xhr.status < 300) resolve(data);
+        else reject(new Error(data.error || "Upload failed"));
+      } catch {
+        reject(new Error("Upload failed"));
+      }
+    };
+    xhr.onerror = () => reject(new Error("Upload failed"));
+    xhr.send(formData);
+  });
+}
+
+async function uploadBlobFiles(files, mediaType, bar, status) {
+  const blobClient = await import("/vercel-blob/client.js");
+  const token = getToken();
+  const urls = [];
+  for (let i = 0; i < files.length; i++) {
+    const file = files[i];
+    const pathname = `products/${Date.now()}-${i}-${file.name}`;
+    const blob = await blobClient.upload(pathname, file, {
+      access: "public",
+      handleUploadUrl: "/api/admin/blob-upload",
+      multipart: file.size > 5 * 1024 * 1024,
+      headers: token ? { Authorization: token } : {},
+      contentType: file.type,
+      onUploadProgress: (progress) => {
+        bar.value = progress.percentage;
+        status.textContent = `Uploading ${mediaType} ${i + 1}/${files.length}... ${progress.percentage}%`;
+      },
+    });
+    urls.push(blob.url);
+  }
+  return mediaType === "videos" ? { videos: urls } : { urls };
 }
 
 function renderPreviews() {
@@ -173,6 +273,10 @@ window.removeImage = (i) => { uploadedImages.splice(i, 1); renderPreviews(); };
 
 document.getElementById("productForm").addEventListener("submit", async (e) => {
   e.preventDefault();
+  if (window.__mediaUploadCount > 0) {
+    toast("Please wait for uploads to finish");
+    return;
+  }
   if (!uploadedImages.length && !(typeof uploadedVideos !== "undefined" && uploadedVideos.length)) {
     toast("Upload at least one image or video");
     return;

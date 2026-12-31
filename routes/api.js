@@ -5,9 +5,10 @@ const path = require("path");
 const os = require("os");
 const multer = require("multer");
 const crypto = require("crypto");
-const { Readable } = require("stream");
 const nodemailer = require("nodemailer");
 const { MongoClient } = require("mongodb");
+const { put, del } = require("@vercel/blob");
+const { handleUpload } = require("@vercel/blob/client");
 const sampleProducts = require("../data/products");
 
 let cachedClient = null;
@@ -62,16 +63,7 @@ async function getProducts() {
   const db = await getDb();
   if (!db) return readJSON(PRODUCTS_JSON, []);
   const collection = db.collection("products");
-  const products = await collection.find().toArray();
-  if (products.length) return products;
-  const localProducts = readJSON(PRODUCTS_JSON, []);
-  if (localProducts.length) {
-    await collection.insertMany(localProducts, { ordered: false }).catch((err) => {
-      console.warn("Local product migration skipped:", err.message);
-    });
-    return await collection.find().toArray();
-  }
-  return [];
+  return collection.find().toArray();
 }
 
 async function setProduct(product) {
@@ -90,7 +82,24 @@ async function setProduct(product) {
 async function deleteProduct(id) {
   const db = await getDb();
   if (db) {
+    const product = await db.collection("products").findOne({ id });
+    if (product && process.env.BLOB_READ_WRITE_TOKEN) {
+      const mediaUrls = [
+        ...(Array.isArray(product.images) ? product.images : []),
+        ...(Array.isArray(product.videos) ? product.videos : []),
+      ].filter((url) => /^https?:\/\//.test(url));
+      if (mediaUrls.length) {
+        await del(mediaUrls, { token: process.env.BLOB_READ_WRITE_TOKEN }).catch((err) => {
+          console.warn("Blob media cleanup skipped:", err.message);
+        });
+      }
+    }
     await db.collection("products").deleteOne({ id });
+    await db.collection("deleted_products").updateOne(
+      { id },
+      { $set: { id, deletedAt: new Date() } },
+      { upsert: true }
+    );
     return;
   }
   const list = readJSON(PRODUCTS_JSON, []).filter((item) => item.id !== id);
@@ -292,9 +301,16 @@ async function sendOrderStatusEmail(order) {
 
 async function getAllProducts() {
   const custom = await getProducts();
-  const customIds = new Set(custom.map((p) => p.id));
+  const db = await getDb();
+  let deletedIds = new Set();
+  if (db) {
+    const deleted = await db.collection("deleted_products").find({}, { projection: { id: 1 } }).toArray();
+    deletedIds = new Set(deleted.map((item) => item.id));
+  }
+  const visibleCustom = custom.filter((p) => !deletedIds.has(p.id));
+  const customIds = new Set(visibleCustom.map((p) => p.id));
   return [
-    ...custom.map((p) => ({
+    ...visibleCustom.map((p) => ({
       ...p,
       images: Array.isArray(p.images) ? p.images : [],
       videos: Array.isArray(p.videos) ? p.videos : [],
@@ -310,7 +326,14 @@ async function getAllProducts() {
 }
 
 // ---------- Multer upload ----------
-const storage = multer.memoryStorage();
+const storage = multer.diskStorage({
+  destination: (req, file, cb) => cb(null, UPLOAD_DIR),
+  filename: (req, file, cb) => {
+    const ext = path.extname(file.originalname).toLowerCase();
+    const safe = `${Date.now()}-${crypto.randomBytes(4).toString("hex")}${ext}`;
+    cb(null, safe);
+  },
+});
 const upload = multer({
   storage,
   limits: { fileSize: 200 * 1024 * 1024 },
@@ -322,52 +345,31 @@ const upload = multer({
   },
 });
 
-// Serve uploaded product images
 router.use("/uploads", express.static(UPLOAD_DIR));
 
 async function saveUpload(file) {
-  const ext = path.extname(file.originalname).toLowerCase();
-  const filename = `${Date.now()}-${crypto.randomBytes(4).toString("hex")}${ext}`;
-  const db = await getDb();
-  if (db) {
-    const { GridFSBucket } = require("mongodb");
-    const bucket = new GridFSBucket(db, { bucketName: "product_media" });
-    await new Promise((resolve, reject) => {
-      const stream = bucket.openUploadStream(filename, {
-        contentType: file.mimetype,
-        metadata: { originalName: file.originalname, mimetype: file.mimetype, size: file.size },
-      });
-      stream.on("error", reject);
-      stream.on("finish", resolve);
-      Readable.from(file.buffer).pipe(stream);
-    });
-  } else {
-    fs.writeFileSync(path.join(UPLOAD_DIR, filename), file.buffer);
+  const token = process.env.BLOB_READ_WRITE_TOKEN;
+  if (IS_VERCEL && !token) {
+    fs.unlink(file.path, () => {});
+    throw new Error("BLOB_READ_WRITE_TOKEN is not configured");
   }
-  return filename;
-}
-
-router.get("/uploads/:filename", async (req, res) => {
-  const db = await getDb();
-  if (db) {
+  if (token) {
     try {
-      const { GridFSBucket } = require("mongodb");
-      const bucket = new GridFSBucket(db, { bucketName: "product_media" });
-      const file = await bucket.find({ filename: req.params.filename }).next();
-      if (!file) return res.status(404).send("Not found");
-      res.setHeader("Content-Type", file.metadata?.mimetype || file.contentType || "application/octet-stream");
-      res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
-      bucket.openDownloadStreamByName(req.params.filename).pipe(res);
-      return;
+      const blob = await put(file.filename, fs.createReadStream(file.path), {
+        access: "public",
+        token,
+        contentType: file.mimetype,
+        addRandomSuffix: false,
+      });
+      fs.unlink(file.path, () => {});
+      return blob.url;
     } catch (err) {
-      console.error("GridFS download error:", err);
-      return res.status(500).send("Could not load uploaded media");
+      fs.unlink(file.path, () => {});
+      throw err;
     }
   }
-  const localPath = path.join(UPLOAD_DIR, req.params.filename);
-  if (!fs.existsSync(localPath)) return res.status(404).send("Not found");
-  return res.sendFile(localPath);
-});
+  return `/api/uploads/${file.filename}`;
+}
 
 // ---------- Admin auth (Basic token) ----------
 async function adminAuth(req, res, next) {
@@ -738,22 +740,53 @@ router.get("/admin/stats", adminAuth, async (req, res) => {
   try {
     const orders = await getOrders();
     const custom = await getProducts();
+    const db = await getDb();
+    let deletedIds = new Set();
+    if (db) {
+      const deleted = await db.collection("deleted_products").find({}, { projection: { id: 1 } }).toArray();
+      deletedIds = new Set(deleted.map((item) => item.id));
+    }
+    const visibleCustom = custom.filter((product) => !deletedIds.has(product.id));
     const revenue = orders
       .filter((o) => o.status !== "Cancelled")
       .reduce((s, o) => s + Number(o.total || 0), 0);
-    const totalProducts = custom.length + sampleProducts.filter(
-      (p) => !custom.some((c) => c.id === p.id)
-    ).length;
+    const allProducts = await getAllProducts();
+    const totalProducts = allProducts.length;
     res.json({
       orders: orders.length,
       pending: orders.filter((o) => o.status === "Pending").length,
       revenue,
       products: totalProducts,
-      customProducts: custom.length,
+      customProducts: visibleCustom.length,
     });
   } catch (err) {
     console.error("GET /admin/stats error:", err);
     res.status(500).json({ error: err.message });
+  }
+});
+
+router.post("/admin/blob-upload", adminAuth, async (req, res) => {
+  if (!process.env.BLOB_READ_WRITE_TOKEN) {
+    return res.status(503).json({ error: "BLOB_READ_WRITE_TOKEN is not configured" });
+  }
+  try {
+    const result = await handleUpload({
+      body: req.body,
+      request: req,
+      token: process.env.BLOB_READ_WRITE_TOKEN,
+      onBeforeGenerateToken: async (pathname, clientPayload, multipart) => ({
+        allowedContentTypes: ["image/jpeg", "image/png", "image/webp", "video/mp4", "video/webm", "video/quicktime", "video/x-matroska"],
+        maximumSizeInBytes: 200 * 1024 * 1024,
+        addRandomSuffix: true,
+        allowOverwrite: false,
+        multipart,
+        validUntil: Date.now() + 60 * 60 * 1000,
+      }),
+    });
+    res.json(result);
+  } catch (err) {
+    console.error("Blob client upload token failed:", err);
+    res.status(500).json({ error: "Could not prepare upload" });
   }
 });
 
@@ -770,12 +803,12 @@ router.post("/admin/upload", adminAuth, upload.fields([
     const urls = [];
     const videos = [];
     for (const file of files.images || []) {
-      const filename = await saveUpload(file);
-      urls.push(`/api/uploads/${filename}`);
+      const url = await saveUpload(file);
+      urls.push(url);
     }
     for (const file of files.videos || []) {
-      const filename = await saveUpload(file);
-      videos.push(`/api/uploads/${filename}`);
+      const url = await saveUpload(file);
+      videos.push(url);
     }
     res.json({ ok: true, urls, videos });
   } catch (err) {
@@ -851,7 +884,9 @@ router.post("/admin/products", adminAuth, async (req, res) => {
 
 router.delete("/admin/products/:id", adminAuth, async (req, res) => {
   try {
-    await deleteProduct(req.params.id);
+    const id = String(req.params.id || "");
+    if (!id) return res.status(400).json({ error: "Product id is required" });
+    await deleteProduct(id);
     res.json({ ok: true });
   } catch (err) {
     console.error("Admin product delete failed:", err);

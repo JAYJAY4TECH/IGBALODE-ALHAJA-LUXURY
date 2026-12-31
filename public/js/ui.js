@@ -267,7 +267,7 @@ const UI = {
           <div class="card-media-stage" data-card-id="${p.id}" data-media-index="0">
             ${cover
               ? cover.type === "video"
-                ? `<video src="${cover.url}" muted loop autoplay preload="metadata" playsinline></video>`
+                ? `<video muted loop autoplay playsinline preload="metadata"><source src="${cover.url}" type="video/mp4"></video>`
                 : `<a href="/product?slug=${p.slug}"><img src="${cover.url}" alt="${p.name}" loading="lazy" /></a>`
               : ""}
           </div>
@@ -299,6 +299,18 @@ const UI = {
   },
 
   bindProductCardEvents() {
+    if ("IntersectionObserver" in window) {
+      const videoObserver = new IntersectionObserver((entries) => {
+        entries.forEach((entry) => {
+          const video = entry.target;
+          if (entry.isIntersecting) video.play().catch(() => {});
+          else video.pause();
+        });
+      }, { rootMargin: "100px 0px", threshold: 0.15 });
+      document.querySelectorAll(".card-media-stage video").forEach((video) => videoObserver.observe(video));
+    } else {
+      document.querySelectorAll(".card-media-stage video").forEach((video) => video.play().catch(() => {}));
+    }
     document.addEventListener("click", (e) => {
       const cardArrow = e.target.closest(".card-media-arrow");
       if (cardArrow) {
@@ -320,7 +332,7 @@ const UI = {
         stage.querySelectorAll("video").forEach((video) => video.pause());
         const item = media[next];
         stage.innerHTML = item.type === "video"
-          ? `<video src="${item.url}" muted loop autoplay preload="metadata" playsinline></video>`
+          ? `<video muted loop autoplay playsinline preload="metadata"><source src="${item.url}" type="${item.url.toLowerCase().endsWith(".webm") ? "video/webm" : item.url.toLowerCase().endsWith(".mov") ? "video/quicktime" : "video/mp4"}"></video>`
           : `<a href="/product?slug=${product.slug}"><img src="${item.url}" alt="${product.name}" loading="lazy" /></a>`;
         const counter = card.querySelector(".card-media-counter");
         if (counter) counter.textContent = `${next + 1}/${media.length}`;

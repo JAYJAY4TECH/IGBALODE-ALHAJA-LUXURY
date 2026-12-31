@@ -40,6 +40,13 @@ app.use((err, req, res, next) => {
 app.get("/index.html", (req, res) => res.redirect(301, "/"));
 
 // Static frontend
+app.use("/vercel-blob", express.static(path.join(__dirname, "node_modules", "@vercel", "blob", "dist"), {
+  fallthrough: true,
+  maxAge: "1d",
+  setHeaders(res) {
+    res.setHeader("Cache-Control", "public, max-age=86400");
+  },
+}));
 app.use(express.static(path.join(__dirname, "public"), {
   maxAge: "1d",
   setHeaders(res, filePath) {
