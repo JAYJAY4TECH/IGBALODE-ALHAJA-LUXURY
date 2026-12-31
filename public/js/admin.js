@@ -326,7 +326,8 @@ async function loadStats() {
 async function loadProducts() {
   const res = await fetch(`${window.CONFIG.apiBase}/api/products`);
   const all = await res.json();
-  const custom = all.filter((p) => p.id.startsWith("custom-"));
+  const products = Array.isArray(all) ? all : [];
+  const custom = products.filter((p) => p.id && p.id.startsWith("custom-"));
   const listEl = document.getElementById("adminProductList");
   if (!custom.length) {
     listEl.innerHTML = `<p style="color:#8a8378;font-size:0.85rem">No uploaded products yet. Add your first one above.</p>`;
