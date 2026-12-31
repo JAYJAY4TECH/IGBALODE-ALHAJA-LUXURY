@@ -123,6 +123,43 @@ async function setOrders(list) {
   }
 }
 
+async function recordOrderNotification(orderCode, status, email, result) {
+  const record = {
+    orderCode,
+    status,
+    email,
+    sent: !!result?.sent,
+    reason: result?.reason || null,
+    messageId: result?.messageId || null,
+    attemptedAt: new Date(),
+  };
+  const db = await getDb();
+  if (db) {
+    await db.collection("order_notifications").insertOne(record);
+  } else {
+    const file = path.join(DATA_DIR, "order_notifications.json");
+    const records = readJSON(file, []);
+    records.push(record);
+    writeJSON(file, records);
+  }
+  return record;
+}
+
+async function notificationAlreadySent(orderCode, status) {
+  const db = await getDb();
+  if (db) {
+    return !!(await db.collection("order_notifications").findOne({
+      orderCode,
+      status,
+      sent: true,
+    }));
+  }
+  const file = path.join(DATA_DIR, "order_notifications.json");
+  return readJSON(file, []).some((record) =>
+    record.orderCode === orderCode && record.status === status && record.sent
+  );
+}
+
 // ---------- Storage paths ----------
 const BUNDLED_DATA_DIR = path.join(__dirname, "..", "data");
 const IS_VERCEL = process.env.VERCEL === "1";
@@ -223,6 +260,12 @@ function buildOrderEmail(order) {
     `${item.name}${variant ? ` (${variant})` : ""} | Qty ${quantity} | ${formatNaira(unitPrice)} each | ${formatNaira(lineTotal)}`
   ).join("\n");
   const address = [customer.address, customer.city, customer.state].filter(Boolean).join(", ");
+  const trackingNumber =
+    order.trackingNumber || order.tracking_number || order.deliveryTrackingNumber || "";
+  const trackingInfo = [
+    trackingNumber ? `Tracking number: ${trackingNumber}` : "",
+    order.note ? `Delivery note: ${order.note}` : "",
+  ].filter(Boolean).join("\n");
   const statusMessage = {
     Pending: "Thank you for your order. We will confirm your order soon.",
     Confirmed: "Great news — your order has been confirmed.",
@@ -261,6 +304,8 @@ function buildOrderEmail(order) {
         <p style="text-align:center;margin:24px 0">
           <a href="${trackingUrl}" style="display:inline-block;background:#c9a24b;color:#0a0a0a;text-decoration:none;padding:12px 18px;border-radius:999px;font-weight:700">Track Your Order</a>
         </p>
+        ${trackingNumber ? `<p><strong>Tracking number:</strong> ${escapeHtml(trackingNumber)}</p>` : ""}
+        ${order.note ? `<p><strong>Delivery update:</strong> ${escapeHtml(order.note)}</p>` : ""}
         <p><strong>WhatsApp:</strong> +234 807 530 9913</p>
         <p style="font-size:12px;color:#8a8378;margin-bottom:0">Reply to this email if you need help with your order.</p>
       </div>
@@ -282,6 +327,8 @@ function buildOrderEmail(order) {
     `Delivery address: ${address}`,
     "",
     `Track: ${trackingUrl}`,
+    trackingNumber ? `Tracking number: ${trackingNumber}` : "",
+    order.note ? `Delivery update: ${order.note}` : "",
     "WhatsApp: +234 807 530 9913",
   ].join("\n");
   return { html, text, trackingUrl };
@@ -290,10 +337,15 @@ function buildOrderEmail(order) {
 async function sendOrderStatusEmail(order) {
   const transport = getMailer();
   const recipient = typeof order.customer?.email === "string" ? order.customer.email.trim() : "";
-  if (!transport || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipient)) return;
+  if (!transport) {
+    return { sent: false, reason: "SMTP not configured" };
+  }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipient)) {
+    return { sent: false, reason: "Customer email missing or invalid" };
+  }
   const { html, text, trackingUrl } = buildOrderEmail(order);
   void trackingUrl;
-  await transport.sendMail({
+  const info = await transport.sendMail({
     from: `"IGBALODE ALHAJA LUXURY WEARS" <${process.env.EMAIL_USER}>`,
     to: recipient,
     replyTo: process.env.EMAIL_USER,
@@ -308,6 +360,7 @@ async function sendOrderStatusEmail(order) {
     text,
     html,
   });
+  return { sent: true, messageId: info?.messageId || null, reason: null };
 }
 
 async function getAllProducts() {
@@ -598,26 +651,17 @@ router.post("/orders", async (req, res) => {
       orders.push(order);
       writeJSON(ORDERS_JSON, orders);
     }
-    const transport = getMailer();
-    if (transport) {
-      const recipient = typeof customer.email === "string" ? customer.email.trim() : "";
-      if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipient)) {
-        try {
-          await transport.sendMail({
-            from: `"IGBALODE ALHAJA LUXURY WEARS" <${process.env.EMAIL_USER}>`,
-            to: recipient,
-            replyTo: process.env.EMAIL_USER,
-            subject: `Order Received — IGBALODE ALHAJA`,
-            text: `Hi ${customer.fullName},\n\nThank you for your order. We will confirm your order soon.\n\nOrder code: ${code}\nTotal: ${formatNaira(total)}\nTrack: ${((process.env.SITE_URL || "https://igbalode-alhaja-luxury.vercel.app").replace(/\/+$/, ""))}/track?code=${encodeURIComponent(code)}\n\nElegance redefined, Pure sophistication.\nWhatsApp: +234 807 530 9913`,
-            html: `<div style="font-family:Arial,sans-serif;color:#24211c;line-height:1.6;max-width:680px;margin:0 auto;border:1px solid #ede6da"><div style="background:#0a0a0a;color:#f7f3ec;padding:24px;text-align:center"><h1 style="margin:0">IGBALODE ALHAJA LUXURY WEARS</h1><p style="color:#d4c08a;font-style:italic">Elegance redefined, Pure sophistication.</p></div><div style="padding:24px"><p>Hi ${escapeHtml(customer.fullName)},</p><p>Thank you for your order. <strong>We will confirm your order soon.</strong></p><p style="font-size:12px;text-transform:uppercase;color:#8a8378;margin-bottom:4px">Order code</p><p style="font-family:'Courier New',monospace;font-size:22px;font-weight:700;letter-spacing:.12em">${escapeHtml(code)}</p><p><strong>Total:</strong> ${formatNaira(total)}</p><p style="text-align:center;margin:24px 0"><a href="${((process.env.SITE_URL || "https://igbalode-alhaja-luxury.vercel.app").replace(/\/+$/, ""))}/track?code=${encodeURIComponent(code)}" style="display:inline-block;background:#c9a24b;color:#0a0a0a;text-decoration:none;padding:12px 18px;border-radius:999px;font-weight:700">Track Your Order</a></p>${payment === "banktransfer" ? "<p><strong>Bank Transfer:</strong> Please send your proof of payment on WhatsApp to confirm the order.</p>" : ""}<p><strong>WhatsApp:</strong> +234 807 530 9913</p></div></div>`,
-          });
-        } catch (err) {
-          console.error("Initial order email failed:", err);
-        }
-      }
+    const recipient = typeof customer.email === "string" ? customer.email.trim() : "";
+    let orderEmailResult = { sent: false, reason: "Email not attempted" };
+    try {
+      orderEmailResult = await sendOrderStatusEmail(order);
+    } catch (err) {
+      console.error("Initial order email failed:", err);
+      orderEmailResult = { sent: false, reason: "SMTP delivery failed" };
     }
+    await recordOrderNotification(code, "Pending", recipient, orderEmailResult);
     console.log("🛍️ New order:", code);
-    res.json({ ok: true, code, order });
+    res.json({ ok: true, code, order, email: orderEmailResult });
   } catch (err) {
     console.error("Could not save order:", err);
     res.status(500).json({ error: "Could not save order" });
@@ -744,6 +788,21 @@ router.post("/admin/reset-password", async (req, res) => {
   } catch (err) {
     console.error("Admin password reset failed:", err);
     return res.status(500).json({ error: "Password reset is unavailable" });
+  }
+});
+
+router.get("/admin/email-status", adminAuth, async (req, res) => {
+  const configured = !!(process.env.EMAIL_USER && process.env.EMAIL_APP_PASSWORD);
+  if (!configured) {
+    return res.json({ configured: false, verified: false, reason: "SMTP not configured" });
+  }
+  const transport = getMailer();
+  try {
+    await transport.verify();
+    res.json({ configured: true, verified: true, reason: null });
+  } catch (err) {
+    console.error("SMTP verification failed:", err.message);
+    res.json({ configured: true, verified: false, reason: "SMTP verification failed" });
   }
 });
 
@@ -913,6 +972,9 @@ router.get("/admin/orders", adminAuth, async (req, res) => {
 
 router.patch("/admin/orders/:code", adminAuth, async (req, res) => {
   const { status, note } = req.body || {};
+  const trackingNumber =
+    typeof req.body?.trackingNumber === "string" ? req.body.trackingNumber.trim() :
+    typeof req.body?.tracking_number === "string" ? req.body.tracking_number.trim() : "";
   const orders = await getOrders();
   const order = orders.find(
     (o) => o.code.toUpperCase() === req.params.code.toUpperCase()
@@ -930,23 +992,37 @@ router.patch("/admin/orders/:code", adminAuth, async (req, res) => {
   if (status && !allowedStatuses.includes(status))
     return res.status(400).json({ error: "Invalid order status" });
 
-  if (status) {
+  const previousStatus = order.status;
+  const statusChanged = !!status && status !== previousStatus;
+  if (statusChanged) {
     order.status = status;
     order.history = order.history || [];
     order.history.push({ status, at: new Date().toISOString() });
   }
   if (note !== undefined) order.note = note;
+  if (trackingNumber) order.trackingNumber = trackingNumber;
   order.updatedAt = new Date().toISOString();
 
   await setOrders(orders);
-  if (["Pending", "Confirmed", "Processing", "Shipped", "Delivered", "Cancelled"].includes(order.status)) {
+  let emailResult = null;
+  const shouldSendStatusEmail =
+    statusChanged &&
+    ["Pending", "Confirmed", "Processing", "Shipped", "Delivered", "Cancelled"].includes(order.status);
+  if (shouldSendStatusEmail) {
     try {
-      await sendOrderStatusEmail(order);
+      if (await notificationAlreadySent(order.code, order.status)) {
+        emailResult = { sent: true, reason: "Already sent for this status", duplicate: true };
+      } else {
+        emailResult = await sendOrderStatusEmail(order);
+        await recordOrderNotification(order.code, order.status, order.customer?.email || "", emailResult);
+      }
     } catch (err) {
       console.error("Order status email failed:", err);
+      emailResult = { sent: false, reason: "SMTP delivery failed" };
+      await recordOrderNotification(order.code, order.status, order.customer?.email || "", emailResult);
     }
   }
-  res.json({ ok: true, order });
+  res.json({ ok: true, order, email: emailResult });
 });
 
 router.get("/admin/messages", adminAuth, (req, res) => {

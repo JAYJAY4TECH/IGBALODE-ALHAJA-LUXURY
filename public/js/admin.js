@@ -403,17 +403,26 @@ window.openOrder = async (code) => {
     </select>
     <label style="display:block;font-size:0.78rem;font-weight:600;color:#5a544b;margin-bottom:0.35rem">Note to customer (optional)</label>
     <textarea id="omNote" style="width:100%;padding:0.7rem;border-radius:10px;border:1.5px solid #ede6da;background:#f7f3ec;font-family:inherit;font-size:0.9rem;min-height:70px;margin-bottom:1rem" placeholder="e.g. Shipped via DHL — arriving Thursday">${o.note || ""}</textarea>
+    <label style="display:block;font-size:0.78rem;font-weight:600;color:#5a544b;margin-bottom:0.35rem">Tracking number (optional)</label>
+    <input id="omTracking" type="text" value="${o.trackingNumber || ""}" style="width:100%;padding:0.7rem;border-radius:10px;border:1.5px solid #ede6da;background:#f7f3ec;font-family:inherit;font-size:0.9rem;margin-bottom:1rem" placeholder="e.g. DHL-123456789" />
     <button class="btn btn-gold" style="width:100%" id="omSave">Save Changes</button>
   `;
   document.getElementById("omSave").addEventListener("click", async () => {
     const status = document.getElementById("omStatus").value;
     const note = document.getElementById("omNote").value;
+    const trackingNumber = document.getElementById("omTracking").value.trim();
     try {
-      await api(`/api/admin/orders/${code}`, {
+      const response = await api(`/api/admin/orders/${code}`, {
         method: "PATCH",
-        body: JSON.stringify({ status, note }),
+        body: JSON.stringify({ status, note, trackingNumber }),
       });
-      toast("Order updated ✓");
+      if (response.email?.sent) {
+        toast(response.email.reason === "Already sent for this status" ? "Order updated ✓ Email already sent" : "Order updated ✓ Email sent");
+      } else if (response.email?.reason) {
+        toast(`Order updated ✓ Email not sent: ${response.email.reason}`);
+      } else {
+        toast("Order updated ✓");
+      }
       document.getElementById("orderModal").classList.remove("open");
       loadOrders();
       loadStats();
