@@ -277,7 +277,7 @@ const UI = {
           <div class="card-media-stage" data-card-id="${p.id}" data-media-index="0">
             ${cover
               ? cover.type === "video"
-                ? `<video muted loop autoplay playsinline preload="metadata"><source src="${cover.url}" type="${videoSourceType(cover.url)}"></video>`
+                ? `<video muted loop autoplay playsinline preload="metadata" style="pointer-events:none"><source src="${cover.url}" type="${videoSourceType(cover.url)}"></video>`
                 : `<a href="/product?slug=${p.slug}"><img src="${cover.url}" alt="${p.name}" loading="lazy" /></a>`
               : ""}
           </div>
@@ -341,8 +341,8 @@ const UI = {
         stage.dataset.mediaIndex = String(next);
         stage.querySelectorAll("video").forEach((video) => video.pause());
         const item = media[next];
-        stage.innerHTML = item.type === "video"
-          ? `<video muted loop autoplay playsinline preload="metadata"><source src="${item.url}" type="${videoSourceType(item.url)}"></video>`
+stage.innerHTML = item.type === "video"
+          ? `<video muted loop autoplay playsinline preload="metadata" style="pointer-events:none"><source src="${item.url}" type="${videoSourceType(item.url)}"></video>`
           : `<a href="/product?slug=${product.slug}"><img src="${item.url}" alt="${product.name}" loading="lazy" /></a>`;
         const counter = card.querySelector(".card-media-counter");
         if (counter) counter.textContent = `${next + 1}/${media.length}`;

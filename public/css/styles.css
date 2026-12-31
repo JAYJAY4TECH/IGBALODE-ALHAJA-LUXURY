@@ -330,8 +330,8 @@ button { font-family: inherit; cursor: pointer; border: none; background: none; 
 /* SPLIT */
 .split { display: grid; gap: 3rem; align-items: center; }
 @media (min-width: 900px) { .split { grid-template-columns: 1fr 1fr; gap: 6rem; } }
-.split-media { overflow: hidden; aspect-ratio: 4 / 5; position: relative; border: 1px solid var(--hairline-soft); }
-.split-media img { width: 100%; height: 100%; object-fit: cover; transition: transform 1.6s cubic-bezier(0.19, 1, 0.22, 1); }
+.split-media { overflow: hidden; position: relative; border: 1px solid var(--hairline-soft); min-height: 320px; }
+.split-media img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform 1.6s cubic-bezier(0.19, 1, 0.22, 1); }
 .split-media:hover img { transform: scale(1.05); }
 .split-content h2 { margin-bottom: 1.5rem; font-style: italic; font-weight: 300; }
 .split-content p { color: #5A544B; margin-bottom: 1.25rem; line-height: 1.9; font-size: 0.95rem; letter-spacing: 0.02em; }

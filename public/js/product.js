@@ -122,7 +122,7 @@
     galleryStage.innerHTML = `
       ${item.type === "image"
         ? `<img id="galleryMain" src="${item.url}" alt="${product.name}" />`
-        : `<video id="galleryVideo" src="${item.url}" controls muted loop autoplay playsinline preload="metadata"></video><span class="video-badge">▶ Video</span>`}
+        : `<video id="galleryVideo" src="${item.url}" muted loop autoplay playsinline preload="metadata" style="pointer-events:none"></video><span class="video-badge">▶ Video</span>`}
       ${media.length > 1 ? `
         <button type="button" class="media-arrow prev" aria-label="Previous media">‹</button>
         <button type="button" class="media-arrow next" aria-label="Next media">›</button>

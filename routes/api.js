@@ -717,7 +717,7 @@ router.get("/config", (req, res) => {
       .filter(Boolean),
     email: process.env.EMAIL || "igbalodealhajawears1@gmail.com",
     instagram: process.env.INSTAGRAM || "https://www.instagram.com/igbalode_alhaja1?cnvx=MWZ6cDd5cncydGI4bw==",
-    facebook: process.env.FACEBOOK || "https://www.facebook.com/igbalodealhaja",
+    facebook: process.env.FACEBOOK || "https://www.facebook.com/share/1EguCXu2XT/?mibextid=wwXIfr",
     tiktok: process.env.TIKTOK || "https://www.tiktok.com/@igbalode.alhaja1?_r=1&_t=ZS-9Cbjk1Yg4ka",
     address: process.env.ADDRESS || "Ibadan, Nigeria",
     paystackPublicKey: process.env.PAYSTACK_PUBLIC_KEY || "",

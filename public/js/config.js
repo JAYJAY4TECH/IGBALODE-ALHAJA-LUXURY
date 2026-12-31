@@ -11,7 +11,7 @@ const FALLBACK_CONFIG = {
   phoneList: ["+2348075309913", "+2348131989317"],
   email: "igbalodealhajawears1@gmail.com",
   instagram: "https://www.instagram.com/igbalode_alhaja1?cnvx=MWZ6cDd5cncydGI4bw==",
-  facebook: "https://www.facebook.com/igbalodealhaja",
+  facebook: "https://www.facebook.com/share/1EguCXu2XT/?mibextid=wwXIfr",
   tiktok: "https://www.tiktok.com/@igbalode.alhaja1?_r=1&_t=ZS-9Cbjk1Yg4ka",
   address: "Ibadan, Nigeria",                // PLACEHOLDER
   paystackPublicKey: "",
