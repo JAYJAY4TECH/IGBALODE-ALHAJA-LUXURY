@@ -80,7 +80,10 @@ async function getProducts() {
   const db = await getDb();
   if (!db) return readJSON(PRODUCTS_JSON, []);
   const collection = db.collection("products");
-  return collection.find().toArray();
+  const products = await collection.find().toArray();
+  const deleted = await db.collection("deleted_products").find({}, { projection: { id: 1 } }).toArray();
+  const deletedIds = new Set(deleted.map((d) => d.id));
+  return products.filter((p) => !deletedIds.has(p.id));
 }
 
 async function setProduct(product) {
