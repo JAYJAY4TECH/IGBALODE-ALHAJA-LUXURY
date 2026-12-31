@@ -16,13 +16,17 @@ let cachedDb = null;
 
 async function getDb() {
   if (!process.env.MONGODB_URI) return null;
-  if (cachedClient && cachedClient.isConnected()) {
-    if (!cachedDb) cachedDb = cachedClient.db(process.env.MONGODB_DB || "igbalode");
-    return cachedDb;
+  if (cachedClient) {
+    try {
+      if (!cachedDb) cachedDb = cachedClient.db(process.env.MONGODB_DB || "igbalode");
+      await cachedDb.command({ ping: 1 });
+      return cachedDb;
+    } catch {
+      try { await cachedClient.close(); } catch {}
+      cachedClient = null;
+      cachedDb = null;
+    }
   }
-  try { if (cachedClient) await cachedClient.close(); } catch {}
-  cachedClient = null;
-  cachedDb = null;
   try {
     cachedClient = new MongoClient(process.env.MONGODB_URI, {
       maxPoolSize: 5,
@@ -655,10 +659,6 @@ router.use("/uploads", express.static(UPLOAD_DIR));
 
 async function saveUpload(file) {
   const token = process.env.BLOB_READ_WRITE_TOKEN;
-  if (IS_VERCEL && !token) {
-    fs.unlink(file.path, () => {});
-    throw new Error("BLOB_READ_WRITE_TOKEN is not configured");
-  }
   if (token) {
     try {
       const blob = await put(file.filename, fs.createReadStream(file.path), {
