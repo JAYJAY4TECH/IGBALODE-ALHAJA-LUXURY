@@ -66,8 +66,14 @@ function verifyPassword(password, stored) {
 }
 async function getAdminRecord() {
   const db = await getDb();
-  if (!db) return null;
-  return db.collection("admin").findOne({ key: "credentials" });
+  if (db) {
+    return db.collection("admin").findOne({ key: "credentials" });
+  }
+  try {
+    return readJSON(ADMIN_CREDENTIALS_JSON, null);
+  } catch {
+    return null;
+  }
 }
 
 async function getProducts() {
@@ -199,6 +205,8 @@ const ORDERS_JSON = path.join(DATA_DIR, "orders.json");
 const SUBS_JSON = path.join(DATA_DIR, "subscribers.json");
 const MSGS_JSON = path.join(DATA_DIR, "messages.json");
 const UPLOAD_DIR = path.join(DATA_DIR, "uploads");
+const RESET_CODES_JSON = path.join(DATA_DIR, "reset_codes.json");
+const ADMIN_CREDENTIALS_JSON = path.join(DATA_DIR, "admin_credentials.json");
 
 if (IS_VERCEL) {
   fs.mkdirSync(UPLOAD_DIR, { recursive: true });
@@ -958,18 +966,23 @@ router.post("/admin/forgot-password", async (req, res) => {
     db = await getDb();
   } catch (err) {
     console.error("Password reset database unavailable:", err);
-    return res.status(503).json({ error: "Password reset is unavailable" });
   }
-  if (!db) return res.status(503).json({ error: "Password reset is unavailable" });
   const code = String(crypto.randomInt(0, 1000000)).padStart(6, "0");
   const codeHash = crypto.createHash("sha256").update(code).digest("hex");
-  await db.collection("admin_reset").deleteMany({ email: businessEmail });
-  await db.collection("admin_reset").insertOne({
-    codeHash,
-    email: businessEmail,
-    expiresAt: new Date(Date.now() + 10 * 60 * 1000),
-    used: false,
-  });
+  if (db) {
+    await db.collection("admin_reset").deleteMany({ email: businessEmail });
+    await db.collection("admin_reset").insertOne({
+      codeHash,
+      email: businessEmail,
+      expiresAt: new Date(Date.now() + 10 * 60 * 1000),
+      used: false,
+    });
+  } else {
+    const codes = readJSON(RESET_CODES_JSON, []);
+    const kept = codes.filter((c) => c.email !== businessEmail);
+    kept.push({ email: businessEmail, codeHash, expiresAt: Date.now() + 10 * 60 * 1000, used: false });
+    writeJSON(RESET_CODES_JSON, kept);
+  }
   try {
     const result = await sendEmailViaProvider({
       to: businessEmail,
@@ -996,22 +1009,35 @@ router.post("/admin/reset-password", async (req, res) => {
     return res.status(400).json({ error: "Password must be at least 6 characters" });
   }
   try {
-    const db = await getDb();
-    if (!db) return res.status(503).json({ error: "Password reset storage is unavailable" });
     const codeHash = crypto.createHash("sha256").update(code).digest("hex");
-    const reset = await db.collection("admin_reset").findOne({ codeHash });
-    if (!reset || reset.used) return res.status(400).json({ error: "Incorrect code" });
-    if (new Date(reset.expiresAt).getTime() < Date.now()) {
-      return res.status(400).json({ error: "Reset code has expired" });
+    let db;
+    try { db = await getDb(); } catch {}
+    if (db) {
+      const reset = await db.collection("admin_reset").findOne({ codeHash });
+      if (!reset || reset.used) return res.status(400).json({ error: "Incorrect code" });
+      if (new Date(reset.expiresAt).getTime() < Date.now()) {
+        return res.status(400).json({ error: "Reset code has expired" });
+      }
+      const record = await getAdminRecord();
+      const username = record?.username || process.env.ADMIN_USERNAME || "admin";
+      await db.collection("admin").updateOne(
+        { key: "credentials" },
+        { $set: { key: "credentials", username, passwordHash: hashPassword(password), updatedAt: new Date() } },
+        { upsert: true }
+      );
+      await db.collection("admin_reset").updateOne({ _id: reset._id }, { $set: { used: true } });
+      return res.json({ ok: true, message: "Password reset successfully" });
     }
+    const codes = readJSON(RESET_CODES_JSON, []);
+    const idx = codes.findIndex((c) => c.codeHash === codeHash && !c.used);
+    if (idx < 0) return res.status(400).json({ error: "Incorrect code" });
+    if (codes[idx].expiresAt < Date.now()) return res.status(400).json({ error: "Reset code has expired" });
+    codes[idx].used = true;
+    writeJSON(RESET_CODES_JSON, codes);
     const record = await getAdminRecord();
     const username = record?.username || process.env.ADMIN_USERNAME || "admin";
-    await db.collection("admin").updateOne(
-      { key: "credentials" },
-      { $set: { key: "credentials", username, passwordHash: hashPassword(password), updatedAt: new Date() } },
-      { upsert: true }
-    );
-    await db.collection("admin_reset").updateOne({ _id: reset._id }, { $set: { used: true } });
+    const newCreds = { key: "credentials", username, passwordHash: hashPassword(password), updatedAt: new Date() };
+    writeJSON(ADMIN_CREDENTIALS_JSON, newCreds);
     return res.json({ ok: true, message: "Password reset successfully" });
   } catch (err) {
     console.error("Admin password reset failed:", err);
