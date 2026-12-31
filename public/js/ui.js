@@ -81,6 +81,7 @@ const UI = {
         <nav class="mobile-nav-links">
           ${links.map((l) => `<a href="${l.href}">${l.label}</a>`).join("")}
           <a href="/track">Track Order</a>
+          <a href="https://share.google/COW7aKlgycl7XBoDb" target="_blank" rel="noopener">Visit Our Store</a>
         </nav>
         <div class="mobile-nav-foot">
           <p>Elegance redefined, Pure sophistication.</p>
@@ -150,6 +151,7 @@ const UI = {
                 <li><a href="/shop?category=Dubai%20Abaya">Dubai Abaya</a></li>
                 <li><a href="/shop?category=Hijab">Hijab</a></li>
                 <li><a href="/shop?category=Turkey%20Wears">Turkey Wears</a></li>
+                <li><a href="https://share.google/COW7aKlgycl7XBoDb" target="_blank" rel="noopener">Store Location</a></li>
               </ul>
             </div>
             <div>
