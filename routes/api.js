@@ -740,6 +740,7 @@ router.get("/config", (req, res) => {
 });
 
 router.get("/products", async (req, res) => {
+  res.set("Cache-Control", "no-store");
   res.json(await getAllProducts());
 });
 

@@ -411,66 +411,6 @@
       videoFileInput.value = "";
     }
 
-    const productForm = document.getElementById("productForm");
-    productForm.addEventListener("submit", async (e) => {
-      e.preventDefault();
-      e.stopImmediatePropagation();
-      if (window.__mediaUploadCount > 0) {
-        UI.toast("Please wait for uploads to finish");
-        return;
-      }
-
-      const images = Array.from(document.querySelectorAll("#previewGrid img"))
-        .map((img) => img.getAttribute("src"))
-        .filter(Boolean);
-      if (!images.length && !uploadedVideos.length) {
-        UI.toast("Upload at least one image or video");
-        return;
-      }
-
-      const parseList = (value) =>
-        value.split(/[,\s]+/).map((item) => item.trim()).filter(Boolean);
-      const payload = {
-        id: document.getElementById("pId").value || undefined,
-        name: document.getElementById("pName").value.trim(),
-        category: document.getElementById("pCategory").value,
-        price: document.getElementById("pPrice").value,
-        colors: parseList(document.getElementById("pColors").value),
-        sizes: parseList(document.getElementById("pSizes").value),
-        description: document.getElementById("pDescription").value.trim(),
-        images,
-        videos: uploadedVideos,
-        isNew: true,
-      };
-
-      try {
-        const token = localStorage.getItem("igb_admin_token");
-        const res = await fetch(`${window.CONFIG.apiBase}/api/admin/products`, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            ...(token ? { Authorization: token } : {}),
-          },
-          body: JSON.stringify(payload),
-        });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || "Product save failed");
-        UI.toast("Product saved ✓");
-        productForm.reset();
-        document.getElementById("pId").value = "";
-        document.getElementById("previewGrid").innerHTML = "";
-        if (typeof uploadedImages !== "undefined") uploadedImages = [];
-        if (typeof renderPreviews === "function") renderPreviews();
-        uploadedVideos = [];
-        uploadedVideoMeta = [];
-        renderVideoPreviews();
-        if (typeof loadProducts === "function") loadProducts();
-        if (typeof loadStats === "function") loadStats();
-      } catch (err) {
-        UI.toast(err.message || "Product save failed");
-      }
-    }, true);
-
     document.getElementById("resetFormBtn").addEventListener("click", () => {
       if (typeof uploadedImages !== "undefined") uploadedImages = [];
       if (typeof renderPreviews === "function") renderPreviews();

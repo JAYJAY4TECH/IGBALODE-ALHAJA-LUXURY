@@ -15,5 +15,49 @@
     "images": [
       "/api/uploads/1798470364172-45e0747a.jpeg"
     ]
+  },
+  {
+    "id": "custom-test",
+    "slug": "updated-product-embz",
+    "name": "UPDATED Product",
+    "category": "Luxury Wears",
+    "price": 9999,
+    "oldPrice": null,
+    "badge": null,
+    "popularity": 80,
+    "isNew": true,
+    "colors": [
+      "Red"
+    ],
+    "sizes": [
+      "L"
+    ],
+    "description": "updated desc",
+    "images": [
+      "https://example.com/a.jpg"
+    ],
+    "videos": []
+  },
+  {
+    "id": "custom-verify",
+    "slug": "verify-product-fm8n",
+    "name": "Verify Product",
+    "category": "Luxury Wears",
+    "price": 5555,
+    "oldPrice": null,
+    "badge": null,
+    "popularity": 80,
+    "isNew": true,
+    "colors": [
+      "Blue"
+    ],
+    "sizes": [
+      "S"
+    ],
+    "description": "verify",
+    "images": [
+      "https://x.com/a.jpg"
+    ],
+    "videos": []
   }
 ]
