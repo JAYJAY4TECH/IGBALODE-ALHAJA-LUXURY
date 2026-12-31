@@ -186,6 +186,7 @@
         <div style="font-size:3rem;margin-bottom:1rem">✓</div>
         <h3>Order Received!</h3>
         ${bankCard}
+        <p style="font-size:0.95rem;color:#5a544b;margin:0 0 1rem;font-weight:600">We will confirm your order soon.</p>
         <p style="color:#5a544b;margin-bottom:1.25rem">Your tracking code is:</p>
         <div style="font-size:1.6rem;font-family:'Playfair Display',serif;font-weight:700;letter-spacing:0.15em;color:var(--gold-dark);margin-bottom:1.5rem">${code}</div>
         <p style="font-size:0.85rem;color:#8a8378;margin-bottom:1.5rem">Total: <strong>${window.CONFIG.formatPrice(total)}</strong></p>

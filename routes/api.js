@@ -199,7 +199,8 @@ function buildOrderEmail(order) {
   const customer = order.customer || {};
   const items = Array.isArray(order.items) ? order.items : [];
   const status = order.status;
-  const trackingUrl = `https://igbalode-alhaja-luxury.vercel.app/track?code=${encodeURIComponent(order.code)}`;
+  const siteUrl = (process.env.SITE_URL || "https://igbalode-alhaja-luxury.vercel.app").replace(/\/+$/, "");
+  const trackingUrl = `${siteUrl}/track?code=${encodeURIComponent(order.code)}`;
   const itemRows = items.map((item) => {
     const quantity = Number(item.qty || 1);
     const unitPrice = Number(item.price || 0);
@@ -223,9 +224,12 @@ function buildOrderEmail(order) {
   ).join("\n");
   const address = [customer.address, customer.city, customer.state].filter(Boolean).join(", ");
   const statusMessage = {
+    Pending: "Thank you for your order. We will confirm your order soon.",
     Confirmed: "Great news — your order has been confirmed.",
+    Processing: "Your order is being carefully packaged and prepared for shipping.",
     Shipped: "Your order is on the way and has been marked as shipped.",
     Delivered: "Your order has been delivered.",
+    Cancelled: "Your order has been cancelled. If you have questions, contact us.",
   }[status];
 
   const html = `
@@ -293,7 +297,14 @@ async function sendOrderStatusEmail(order) {
     from: `"IGBALODE ALHAJA LUXURY WEARS" <${process.env.EMAIL_USER}>`,
     to: recipient,
     replyTo: process.env.EMAIL_USER,
-    subject: `Your order [${order.code}] ${order.status === "Confirmed" ? "is Confirmed" : order.status === "Shipped" ? "has been Shipped" : "has been Delivered"} — IGBALODE ALHAJA`,
+    subject: ({
+      Pending: `Order Received — IGBALODE ALHAJA`,
+      Confirmed: `Your Order is Confirmed — IGBALODE ALHAJA`,
+      Processing: `Your Order is Being Prepared — IGBALODE ALHAJA`,
+      Shipped: `Your Order Has Been Shipped — IGBALODE ALHAJA`,
+      Delivered: `Your Order Has Been Delivered — IGBALODE ALHAJA`,
+      Cancelled: `Your Order Has Been Cancelled — IGBALODE ALHAJA`,
+    })[order.status],
     text,
     html,
   });
@@ -596,9 +607,9 @@ router.post("/orders", async (req, res) => {
             from: `"IGBALODE ALHAJA LUXURY WEARS" <${process.env.EMAIL_USER}>`,
             to: recipient,
             replyTo: process.env.EMAIL_USER,
-            subject: `We received your order [${code}] — IGBALODE ALHAJA`,
-            text: `Hi ${customer.fullName},\n\nWe received your order ${code}.\nTotal: ${formatNaira(total)}\n\nElegance redefined, Pure sophistication.\nWhatsApp: +234 807 530 9913`,
-            html: `<div style="font-family:Arial,sans-serif;color:#24211c;line-height:1.6;max-width:680px;margin:0 auto;border:1px solid #ede6da"><div style="background:#0a0a0a;color:#f7f3ec;padding:24px;text-align:center"><h1 style="margin:0">IGBALODE ALHAJA LUXURY WEARS</h1><p style="color:#d4c08a;font-style:italic">Elegance redefined, Pure sophistication.</p></div><div style="padding:24px"><p>Hi ${escapeHtml(customer.fullName)},</p><p>We received your order.</p><p><strong>Order code:</strong> ${escapeHtml(code)}</p><p><strong>Total:</strong> ${formatNaira(total)}</p><p><strong>WhatsApp:</strong> +234 807 530 9913</p></div></div>`,
+            subject: `Order Received — IGBALODE ALHAJA`,
+            text: `Hi ${customer.fullName},\n\nThank you for your order. We will confirm your order soon.\n\nOrder code: ${code}\nTotal: ${formatNaira(total)}\nTrack: ${((process.env.SITE_URL || "https://igbalode-alhaja-luxury.vercel.app").replace(/\/+$/, ""))}/track?code=${encodeURIComponent(code)}\n\nElegance redefined, Pure sophistication.\nWhatsApp: +234 807 530 9913`,
+            html: `<div style="font-family:Arial,sans-serif;color:#24211c;line-height:1.6;max-width:680px;margin:0 auto;border:1px solid #ede6da"><div style="background:#0a0a0a;color:#f7f3ec;padding:24px;text-align:center"><h1 style="margin:0">IGBALODE ALHAJA LUXURY WEARS</h1><p style="color:#d4c08a;font-style:italic">Elegance redefined, Pure sophistication.</p></div><div style="padding:24px"><p>Hi ${escapeHtml(customer.fullName)},</p><p>Thank you for your order. <strong>We will confirm your order soon.</strong></p><p style="font-size:12px;text-transform:uppercase;color:#8a8378;margin-bottom:4px">Order code</p><p style="font-family:'Courier New',monospace;font-size:22px;font-weight:700;letter-spacing:.12em">${escapeHtml(code)}</p><p><strong>Total:</strong> ${formatNaira(total)}</p><p style="text-align:center;margin:24px 0"><a href="${((process.env.SITE_URL || "https://igbalode-alhaja-luxury.vercel.app").replace(/\/+$/, ""))}/track?code=${encodeURIComponent(code)}" style="display:inline-block;background:#c9a24b;color:#0a0a0a;text-decoration:none;padding:12px 18px;border-radius:999px;font-weight:700">Track Your Order</a></p>${payment === "banktransfer" ? "<p><strong>Bank Transfer:</strong> Please send your proof of payment on WhatsApp to confirm the order.</p>" : ""}<p><strong>WhatsApp:</strong> +234 807 530 9913</p></div></div>`,
           });
         } catch (err) {
           console.error("Initial order email failed:", err);
@@ -932,7 +943,7 @@ router.patch("/admin/orders/:code", adminAuth, async (req, res) => {
   order.updatedAt = new Date().toISOString();
 
   await setOrders(orders);
-  if (["Confirmed", "Shipped", "Delivered"].includes(order.status)) {
+  if (["Pending", "Confirmed", "Processing", "Shipped", "Delivered", "Cancelled"].includes(order.status)) {
     try {
       await sendOrderStatusEmail(order);
     } catch (err) {
