@@ -225,42 +225,13 @@ function getMailer() {
 }
 
 async function sendEmailViaProvider({ to, subject, text, html, replyTo }) {
-  const resendKey = process.env.RESEND_API_KEY;
+  const transport = getMailer();
+  if (!transport) {
+    return { sent: false, provider: "smtp", reason: "SMTP not configured" };
+  }
   const from = process.env.EMAIL_FROM || (process.env.EMAIL_USER
     ? `"IGBALODE ALHAJA LUXURY WEARS" <${process.env.EMAIL_USER}>`
     : "IGBALODE ALHAJA LUXURY WEARS");
-  if (resendKey) {
-    if (!from) {
-      return { sent: false, provider: "resend", reason: "EMAIL_FROM is not configured" };
-    }
-    const response = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${resendKey}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        from,
-        to: [to],
-        reply_to: replyTo || process.env.EMAIL_USER || undefined,
-        subject,
-        text,
-        html,
-      }),
-    });
-    const payload = await response.json().catch(() => ({}));
-    if (!response.ok) {
-      const message = typeof payload.message === "string" ? payload.message : "Resend delivery rejected";
-      throw new Error(message);
-    }
-    if (!payload.id) throw new Error("Resend accepted no message ID");
-    return { sent: true, provider: "resend", messageId: payload.id, reason: null };
-  }
-
-  const transport = getMailer();
-  if (!transport) {
-    return { sent: false, provider: "none", reason: "Email provider not configured" };
-  }
   try {
     const info = await transport.sendMail({ from, to, replyTo: replyTo || process.env.EMAIL_USER, subject, text, html });
     if (!info?.accepted?.length) throw new Error("SMTP server accepted no recipients");
@@ -294,6 +265,153 @@ function escapeHtml(value) {
 
 function formatNaira(amount) {
   return `₦${Number(amount || 0).toLocaleString("en-NG")}`;
+}
+
+function buildBusinessNewOrderEmail(order) {
+  const customer = order.customer || {};
+  const items = Array.isArray(order.items) ? order.items : [];
+  const siteUrl = (process.env.SITE_URL || "https://igbalode-alhaja-luxury.vercel.app").replace(/\/+$/, "");
+  const trackingUrl = `${siteUrl}/track?code=${encodeURIComponent(order.code)}`;
+  const itemRows = items.map((item) => {
+    const qty = Number(item.qty || 1);
+    const price = Number(item.price || 0);
+    const variant = [item.size ? `Size: ${item.size}` : "", item.color ? `Color: ${item.color}` : ""].filter(Boolean).join(" · ");
+    return `
+      <tr>
+        <td style="padding:10px;border-bottom:1px solid #ede6da"><strong>${escapeHtml(item.name)}</strong>${variant ? `<br><span style="color:#8a8378;font-size:12px">${escapeHtml(variant)}</span>` : ""}</td>
+        <td style="padding:10px;border-bottom:1px solid #ede6da;text-align:center">${qty}</td>
+        <td style="padding:10px;border-bottom:1px solid #ede6da;text-align:right">${formatNaira(price)}</td>
+        <td style="padding:10px;border-bottom:1px solid #ede6da;text-align:right"><strong>${formatNaira(qty * price)}</strong></td>
+      </tr>`;
+  }).join("");
+  const textItems = items.map((item) => {
+    const qty = Number(item.qty || 1);
+    const price = Number(item.price || 0);
+    const variant = [item.size ? `Size: ${item.size}` : "", item.color ? `Color: ${item.color}` : ""].filter(Boolean).join(" · ");
+    return `${item.name}${variant ? ` (${variant})` : ""} | Qty ${qty} | ${formatNaira(price)} each | ${formatNaira(qty * price)}`;
+  }).join("\n");
+  const address = [customer.address, customer.city, customer.state].filter(Boolean).join(", ");
+  const html = `
+    <div style="font-family:Arial,sans-serif;color:#24211c;line-height:1.6;max-width:680px;margin:0 auto">
+      <div style="background:#0a0a0a;color:#f7f3ec;padding:24px;text-align:center">
+        <h1 style="margin:0;font-size:22px">NEW CUSTOMER ORDER – CONFIRMATION REQUIRED</h1>
+        <p style="margin:8px 0 0;color:#d4c08a">IGBALODE ALHAJA LUXURY WEARS</p>
+      </div>
+      <div style="padding:24px;border:1px solid #ede6da">
+        <p style="font-weight:700">A new customer has placed an order on IGBALODE ALHAJA LUXURY WEARS. Please review the order and confirm the payment before processing.</p>
+        <p><strong>Customer:</strong> ${escapeHtml(customer.fullName)}<br>
+        <strong>Email:</strong> ${escapeHtml(customer.email)}<br>
+        <strong>Phone:</strong> ${escapeHtml(customer.phone)}</p>
+        <p><strong>Order ID:</strong> ${escapeHtml(order.code)}<br>
+        <strong>Payment Method:</strong> ${escapeHtml(order.payment)}<br>
+        <strong>Payment Status:</strong> ${escapeHtml(order.paymentStatus || "Awaiting confirmation")}<br>
+        <strong>Order Date:</strong> ${escapeHtml(new Date(order.createdAt).toLocaleString())}</p>
+        <table width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;font-size:14px">
+          <thead><tr style="background:#f7f3ec"><th style="padding:10px;text-align:left">Product</th><th style="padding:10px;text-align:center">Qty</th><th style="padding:10px;text-align:right">Price</th><th style="padding:10px;text-align:right">Total</th></tr></thead>
+          <tbody>${itemRows}</tbody>
+        </table>
+        <p style="text-align:right;font-size:16px"><strong>Order Total: ${formatNaira(order.total)}</strong></p>
+        <p><strong>Delivery Address:</strong><br>${escapeHtml(address)}</p>
+        <p style="text-align:center;margin:24px 0"><a href="${trackingUrl}" style="display:inline-block;background:#c9a24b;color:#0a0a0a;text-decoration:none;padding:12px 18px;border-radius:999px;font-weight:700">Review / Track Order</a></p>
+      </div>
+    </div>`;
+  const text = [
+    "NEW CUSTOMER ORDER – CONFIRMATION REQUIRED",
+    "A new customer has placed an order on IGBALODE ALHAJA LUXURY WEARS. Please review the order and confirm the payment before processing.",
+    "",
+    `Customer: ${customer.fullName}`,
+    `Email: ${customer.email}`,
+    `Phone: ${customer.phone}`,
+    `Order ID: ${order.code}`,
+    `Payment Method: ${order.payment}`,
+    `Payment Status: ${order.paymentStatus || "Awaiting confirmation"}`,
+    `Order Date: ${new Date(order.createdAt).toLocaleString()}`,
+    "",
+    "Products:",
+    textItems,
+    "",
+    `Order Total: ${formatNaira(order.total)}`,
+    `Delivery Address: ${address}`,
+    `Tracking: ${trackingUrl}`,
+  ].join("\n");
+  return { html, text, trackingUrl };
+}
+
+async function sendBusinessNewOrderEmail(order) {
+  const businessEmail = (process.env.EMAIL_TO || "").trim();
+  if (!businessEmail) {
+    return { sent: false, provider: "smtp", reason: "EMAIL_TO not configured" };
+  }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(businessEmail)) {
+    return { sent: false, provider: "smtp", reason: "EMAIL_TO is invalid" };
+  }
+  const email = buildBusinessNewOrderEmail(order);
+  try {
+    return await sendEmailViaProvider({
+      to: businessEmail,
+      replyTo: order.customer?.email || process.env.EMAIL_USER,
+      subject: "NEW CUSTOMER ORDER – CONFIRMATION REQUIRED",
+      text: email.text,
+      html: email.html,
+    });
+  } catch (err) {
+    console.error("Business new-order email failed:", err.message);
+    return { sent: false, provider: "smtp", reason: "SMTP delivery failed" };
+  }
+}
+
+function buildBusinessPaymentEmail(order, paymentData) {
+  const customer = order.customer || {};
+  const siteUrl = (process.env.SITE_URL || "https://igbalode-alhaja-luxury.vercel.app").replace(/\/+$/, "");
+  const trackingUrl = `${siteUrl}/track?code=${encodeURIComponent(order.code)}`;
+  const reference = paymentData.reference || "";
+  const html = `
+    <div style="font-family:Arial,sans-serif;color:#24211c;line-height:1.6;max-width:680px;margin:0 auto">
+      <div style="background:#0a0a0a;color:#f7f3ec;padding:24px;text-align:center">
+        <h1 style="margin:0;font-size:22px">PAYMENT CONFIRMATION</h1>
+        <p style="margin:8px 0 0;color:#d4c08a">IGBALODE ALHAJA LUXURY WEARS</p>
+      </div>
+      <div style="padding:24px;border:1px solid #ede6da">
+        <p><strong>Payment confirmed by server verification.</strong></p>
+        <p><strong>Customer:</strong> ${escapeHtml(customer.fullName)}<br>
+        <strong>Order ID:</strong> ${escapeHtml(order.code)}<br>
+        <strong>Amount Paid:</strong> ${formatNaira(paymentData.amount)}<br>
+        <strong>Payment Method:</strong> ${escapeHtml(order.payment)}<br>
+        <strong>Transaction/Reference:</strong> ${escapeHtml(reference || "Not available")}<br>
+        <strong>Status:</strong> Successful</p>
+        <p style="text-align:center;margin:24px 0"><a href="${trackingUrl}" style="display:inline-block;background:#c9a24b;color:#0a0a0a;text-decoration:none;padding:12px 18px;border-radius:999px;font-weight:700">View / Track Order</a></p>
+      </div>
+    </div>`;
+  const text = [
+    "PAYMENT CONFIRMATION",
+    "Payment confirmed by server verification.",
+    `Customer: ${customer.fullName}`,
+    `Order ID: ${order.code}`,
+    `Amount Paid: ${formatNaira(paymentData.amount)}`,
+    `Payment Method: ${order.payment}`,
+    `Transaction/Reference: ${reference || "Not available"}`,
+    "Status: Successful",
+    `Tracking: ${trackingUrl}`,
+  ].join("\n");
+  return { html, text };
+}
+
+async function sendBusinessPaymentEmail(order, paymentData) {
+  const businessEmail = (process.env.EMAIL_TO || "").trim();
+  if (!businessEmail) return { sent: false, reason: "EMAIL_TO not configured" };
+  const email = buildBusinessPaymentEmail(order, paymentData);
+  try {
+    return await sendEmailViaProvider({
+      to: businessEmail,
+      replyTo: order.customer?.email || process.env.EMAIL_USER,
+      subject: `PAYMENT CONFIRMED – ${order.code}`,
+      text: email.text,
+      html: email.html,
+    });
+  } catch (err) {
+    console.error("Business payment email failed:", err.message);
+    return { sent: false, reason: "SMTP delivery failed" };
+  }
 }
 
 function buildOrderEmail(order) {
@@ -683,6 +801,8 @@ router.post("/orders", async (req, res) => {
     delivery,
     total,
     payment,
+    paymentStatus: "Awaiting confirmation",
+    paymentReference: null,
     status: "Pending",
     note: "",
     createdAt: new Date().toISOString(),
@@ -711,8 +831,10 @@ router.post("/orders", async (req, res) => {
       orderEmailResult = { sent: false, reason: "Customer email missing or invalid" };
     }
     await recordOrderNotification(code, "Pending", recipient, orderEmailResult);
+    const businessEmailResult = await sendBusinessNewOrderEmail(order);
+    await recordOrderNotification(code, "business_new_order", process.env.EMAIL_TO || "", businessEmailResult);
     console.log("🛍️ New order:", code);
-    res.json({ ok: true, code, order, email: orderEmailResult });
+    res.json({ ok: true, code, order, email: orderEmailResult, businessEmail: businessEmailResult });
   } catch (err) {
     console.error("Could not save order:", err);
     res.status(500).json({ error: "Could not save order" });
@@ -1142,6 +1264,7 @@ router.get("/admin/messages", adminAuth, (req, res) => {
 router.post("/checkout/paystack", async (req, res) => {
   const email = typeof req.body?.email === "string" ? req.body.email.trim() : "";
   const amount = Number(req.body?.amount);
+  const orderCode = typeof req.body?.orderCode === "string" ? req.body.orderCode.trim() : "";
   if (!process.env.PAYSTACK_SECRET_KEY)
     return res.status(503).json({ error: "Payment not configured yet" });
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !Number.isFinite(amount) || amount <= 0)
@@ -1149,6 +1272,7 @@ router.post("/checkout/paystack", async (req, res) => {
   try {
     const callbackBase = process.env.PUBLIC_BASE_URL || req.get("origin");
     const payload = { email, amount: Math.round(amount * 100) };
+    if (orderCode) payload.metadata = { orderCode };
     if (callbackBase) payload.callback_url = `${callbackBase}/checkout.html`;
     const r = await fetch("https://api.paystack.co/transaction/initialize", {
       method: "POST",
@@ -1161,12 +1285,78 @@ router.post("/checkout/paystack", async (req, res) => {
     const data = await r.json();
     if (!r.ok || !data.status || !data.data?.authorization_url)
       return res.status(502).json({ error: data.message || "Paystack initialization failed" });
+    if (orderCode) {
+      try {
+        const orders = await getOrders();
+        const order = orders.find((item) => item.code.toUpperCase() === orderCode.toUpperCase());
+        if (order) {
+          order.paymentReference = data.data.reference;
+          order.updatedAt = new Date().toISOString();
+          await setOrders(orders);
+        }
+      } catch (err) {
+        console.error("Could not store Paystack reference:", err);
+      }
+    }
     res.json({
       authorization_url: data.data.authorization_url,
       reference: data.data.reference,
     });
   } catch {
     res.status(500).json({ error: "Payment gateway error" });
+  }
+});
+
+router.post("/checkout/paystack/verify", async (req, res) => {
+  const reference = typeof req.body?.reference === "string" ? req.body.reference.trim() : "";
+  const orderCode = typeof req.body?.orderCode === "string" ? req.body.orderCode.trim() : "";
+  if (!reference) return res.status(400).json({ error: "Payment reference is required" });
+  if (!process.env.PAYSTACK_SECRET_KEY)
+    return res.status(503).json({ error: "Payment verification is not configured" });
+  try {
+    const response = await fetch(`https://api.paystack.co/transaction/verify/${encodeURIComponent(reference)}`, {
+      headers: { Authorization: `Bearer ${process.env.PAYSTACK_SECRET_KEY}` },
+    });
+    const data = await response.json();
+    const transaction = data?.data;
+    if (!response.ok || data?.status !== true || transaction?.status !== "success")
+      return res.status(400).json({ verified: false, status: transaction?.status || "failed", reference });
+
+    const orders = await getOrders();
+    let order = orderCode
+      ? orders.find((item) => item.code.toUpperCase() === orderCode.toUpperCase())
+      : null;
+    if (!order) {
+      order = orders.find((item) => item.paymentReference === reference);
+    }
+    if (!order) return res.status(404).json({ verified: false, reason: "Order not found", reference });
+
+    const paidAmount = Number(transaction.amount || 0) / 100;
+    if (paidAmount !== Number(order.total)) {
+      return res.status(400).json({ verified: false, reason: "Verified amount does not match order total", reference });
+    }
+
+    order.paymentStatus = "paid";
+    order.paymentReference = reference;
+    order.paymentVerifiedAt = new Date().toISOString();
+    order.updatedAt = new Date().toISOString();
+    await setOrders(orders);
+
+    let emailResult = { sent: false, reason: "Email not sent" };
+    if (!(await notificationAlreadySent(order.code, "payment_verified"))) {
+      emailResult = await sendBusinessPaymentEmail(order, {
+        amount: paidAmount,
+        reference,
+        method: "Paystack",
+      });
+      await recordOrderNotification(order.code, "payment_verified", process.env.EMAIL_TO || "", emailResult);
+    } else {
+      emailResult = { sent: true, duplicate: true, reason: "Payment notification already sent" };
+    }
+    res.json({ verified: true, status: "paid", reference, orderCode: order.code, email: emailResult });
+  } catch (err) {
+    console.error("Paystack verification failed:", err);
+    res.status(502).json({ verified: false, reason: "Payment verification failed", reference });
   }
 });
 
