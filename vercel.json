@@ -5,5 +5,8 @@
     "api/**/*.js": {
       "includeFiles": "data/**"
     }
-  }
+  },
+  "rewrites": [
+    { "source": "/api/:path*", "destination": "/api/index.js" }
+  ]
 }
