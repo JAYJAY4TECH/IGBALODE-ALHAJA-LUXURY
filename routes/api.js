@@ -806,10 +806,6 @@ router.post("/admin/upload", adminAuth, upload.fields([
   { name: "videos", maxCount: 6 },
 ]), async (req, res) => {
   const files = req.files || {};
-  const oversizedImage = (files.images || []).find((file) => file.size > 5 * 1024 * 1024);
-  if (oversizedImage) {
-    return res.status(413).json({ error: "Each image must be 5 MB or smaller" });
-  }
   try {
     const urls = [];
     const videos = [];

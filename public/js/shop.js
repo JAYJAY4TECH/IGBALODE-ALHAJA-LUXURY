@@ -124,7 +124,7 @@
       modalMedia.innerHTML = `
         ${item.type === "image"
           ? `<img src="${item.url}" alt="${p.name}" />`
-          : `<video src="${item.url}" muted loop autoplay playsinline preload="metadata"></video><span class="video-badge">▶ Video</span>`}
+          : `<video src="${item.url}" controls muted loop autoplay playsinline preload="metadata"></video><span class="video-badge">▶ Video</span>`}
         ${media.length > 1 ? `
           <button type="button" class="media-arrow prev" aria-label="Previous media">‹</button>
           <button type="button" class="media-arrow next" aria-label="Next media">›</button>

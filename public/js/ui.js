@@ -23,6 +23,14 @@ const Icons = {
   cartEmpty: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/></svg>`,
 };
 
+function videoSourceType(url) {
+  const lower = String(url || "").toLowerCase();
+  if (lower.includes(".webm")) return "video/webm";
+  if (lower.includes(".mov")) return "video/quicktime";
+  if (lower.includes(".mkv")) return "video/x-matroska";
+  return "video/mp4";
+}
+
 const UI = {
   renderNavbar(active = "") {
     const links = [
@@ -267,7 +275,7 @@ const UI = {
           <div class="card-media-stage" data-card-id="${p.id}" data-media-index="0">
             ${cover
               ? cover.type === "video"
-                ? `<video muted loop autoplay playsinline preload="metadata"><source src="${cover.url}" type="video/mp4"></video>`
+                ? `<video muted loop autoplay playsinline preload="metadata"><source src="${cover.url}" type="${videoSourceType(cover.url)}"></video>`
                 : `<a href="/product?slug=${p.slug}"><img src="${cover.url}" alt="${p.name}" loading="lazy" /></a>`
               : ""}
           </div>
@@ -332,7 +340,7 @@ const UI = {
         stage.querySelectorAll("video").forEach((video) => video.pause());
         const item = media[next];
         stage.innerHTML = item.type === "video"
-          ? `<video muted loop autoplay playsinline preload="metadata"><source src="${item.url}" type="${item.url.toLowerCase().endsWith(".webm") ? "video/webm" : item.url.toLowerCase().endsWith(".mov") ? "video/quicktime" : "video/mp4"}"></video>`
+          ? `<video muted loop autoplay playsinline preload="metadata"><source src="${item.url}" type="${videoSourceType(item.url)}"></video>`
           : `<a href="/product?slug=${product.slug}"><img src="${item.url}" alt="${product.name}" loading="lazy" /></a>`;
         const counter = card.querySelector(".card-media-counter");
         if (counter) counter.textContent = `${next + 1}/${media.length}`;

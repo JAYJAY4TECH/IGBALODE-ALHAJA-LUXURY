@@ -158,19 +158,18 @@ async function handleFiles(files) {
   const bar = document.getElementById("imageUploadBar");
   const status = document.getElementById("imageUploadStatus");
   progress.style.display = "block";
-  status.textContent = "Preparing and uploading images...";
+  status.textContent = "Uploading images...";
   window.__mediaUploadCount = (window.__mediaUploadCount || 0) + 1;
   saveButton.disabled = true;
   try {
-    const compressed = await Promise.all(selected.map(compressImage));
     const fd = new FormData();
-    compressed.forEach((file) => fd.append("images", file));
+    selected.forEach((file) => fd.append("images", file));
     let data;
     try {
-      data = await uploadBlobFiles(compressed, "images", bar, status);
+      data = await uploadBlobFiles(selected, "images", bar, status);
     } catch (blobError) {
       const fdFallback = new FormData();
-      compressed.forEach((file) => fdFallback.append("images", file));
+      selected.forEach((file) => fdFallback.append("images", file));
       data = await uploadWithProgress("/api/admin/upload", fdFallback, bar, status);
     }
     uploadedImages = [...uploadedImages, ...(data.urls || [])];
@@ -184,32 +183,6 @@ async function handleFiles(files) {
     window.__mediaUploadCount = Math.max(0, (window.__mediaUploadCount || 0) - 1);
     saveButton.disabled = window.__mediaUploadCount > 0;
   }
-}
-
-async function compressImage(file) {
-  if (!file.type.startsWith("image/")) return file;
-  if (file.size <= 500 * 1024) return file;
-  return new Promise((resolve) => {
-    const img = new Image();
-    const url = URL.createObjectURL(file);
-    img.onload = () => {
-      const maxSide = 1200;
-      const scale = Math.min(1, maxSide / Math.max(img.naturalWidth, img.naturalHeight));
-      const canvas = document.createElement("canvas");
-      canvas.width = Math.round(img.naturalWidth * scale);
-      canvas.height = Math.round(img.naturalHeight * scale);
-      canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
-      canvas.toBlob((blob) => {
-        URL.revokeObjectURL(url);
-        resolve(blob ? new File([blob], file.name.replace(/\.[^.]+$/, ".jpg"), { type: "image/jpeg" }) : file);
-      }, "image/jpeg", 0.82);
-    };
-    img.onerror = () => {
-      URL.revokeObjectURL(url);
-      resolve(file);
-    };
-    img.src = url;
-  });
 }
 
 function uploadWithProgress(url, formData, bar, status) {
