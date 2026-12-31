@@ -160,6 +160,23 @@ async function notificationAlreadySent(orderCode, status) {
   );
 }
 
+async function notificationFailed(orderCode, status) {
+  const db = await getDb();
+  if (db) {
+    const records = await db.collection("order_notifications")
+      .find({ orderCode, status })
+      .sort({ attemptedAt: -1 })
+      .limit(1)
+      .toArray();
+    return records.length > 0 && !records[0].sent;
+  }
+  const file = path.join(DATA_DIR, "order_notifications.json");
+  const records = readJSON(file, [])
+    .filter((record) => record.orderCode === orderCode && record.status === status)
+    .sort((a, b) => new Date(b.attemptedAt) - new Date(a.attemptedAt));
+  return records.length > 0 && !records[0].sent;
+}
+
 // ---------- Storage paths ----------
 const BUNDLED_DATA_DIR = path.join(__dirname, "..", "data");
 const IS_VERCEL = process.env.VERCEL === "1";
@@ -205,6 +222,53 @@ function getMailer() {
     auth: { user, pass },
   });
   return mailer;
+}
+
+async function sendEmailViaProvider({ to, subject, text, html, replyTo }) {
+  const resendKey = process.env.RESEND_API_KEY;
+  const from = process.env.EMAIL_FROM || (process.env.EMAIL_USER
+    ? `"IGBALODE ALHAJA LUXURY WEARS" <${process.env.EMAIL_USER}>`
+    : "IGBALODE ALHAJA LUXURY WEARS");
+  if (resendKey) {
+    if (!from) {
+      return { sent: false, provider: "resend", reason: "EMAIL_FROM is not configured" };
+    }
+    const response = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${resendKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        from,
+        to: [to],
+        reply_to: replyTo || process.env.EMAIL_USER || undefined,
+        subject,
+        text,
+        html,
+      }),
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      const message = typeof payload.message === "string" ? payload.message : "Resend delivery rejected";
+      throw new Error(message);
+    }
+    if (!payload.id) throw new Error("Resend accepted no message ID");
+    return { sent: true, provider: "resend", messageId: payload.id, reason: null };
+  }
+
+  const transport = getMailer();
+  if (!transport) {
+    return { sent: false, provider: "none", reason: "Email provider not configured" };
+  }
+  try {
+    const info = await transport.sendMail({ from, to, replyTo: replyTo || process.env.EMAIL_USER, subject, text, html });
+    if (!info?.accepted?.length) throw new Error("SMTP server accepted no recipients");
+    return { sent: true, provider: "smtp", messageId: info.messageId || null, reason: null };
+  } catch (err) {
+    console.error("SMTP delivery failed:", err.message);
+    return { sent: false, provider: "smtp", reason: "SMTP delivery failed" };
+  }
 }
 
 const readJSON = (file, fallback = []) => {
@@ -335,18 +399,13 @@ function buildOrderEmail(order) {
 }
 
 async function sendOrderStatusEmail(order) {
-  const transport = getMailer();
   const recipient = typeof order.customer?.email === "string" ? order.customer.email.trim() : "";
-  if (!transport) {
-    return { sent: false, reason: "SMTP not configured" };
-  }
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipient)) {
     return { sent: false, reason: "Customer email missing or invalid" };
   }
   const { html, text, trackingUrl } = buildOrderEmail(order);
   void trackingUrl;
-  const info = await transport.sendMail({
-    from: `"IGBALODE ALHAJA LUXURY WEARS" <${process.env.EMAIL_USER}>`,
+  const result = await sendEmailViaProvider({
     to: recipient,
     replyTo: process.env.EMAIL_USER,
     subject: ({
@@ -360,7 +419,7 @@ async function sendOrderStatusEmail(order) {
     text,
     html,
   });
-  return { sent: true, messageId: info?.messageId || null, reason: null };
+  return result;
 }
 
 async function getAllProducts() {
@@ -540,31 +599,19 @@ router.post("/contact", async (req, res) => {
     console.error("Contact backup save failed:", err);
   }
 
-  const transport = getMailer();
   let delivered = false;
-  if (!transport) {
-    console.log("SMTP not configured — saved to messages.json only");
-  } else {
-    const escapeHtml = (value) => value.replace(/[&<>"']/g, (char) => ({
-      "&": "&amp;",
-      "<": "&lt;",
-      ">": "&gt;",
-      '"': "&quot;",
-      "'": "&#39;",
-    })[char]);
-    try {
-      await transport.sendMail({
-        from: `"IGBALODE ALHAJA LUXURY WEARS" <${process.env.EMAIL_USER}>`,
-        to: process.env.EMAIL_TO || process.env.EMAIL_USER,
-        replyTo: email,
-        subject: `New enquiry from ${name} — IGBALODE ALHAJA`,
-        text: `Name: ${name}\nEmail: ${email}\nMessage: ${message}\nTimestamp: ${at}`,
-        html: `<div style="font-family:Arial,sans-serif;color:#24211c;line-height:1.6;max-width:640px;margin:0 auto;padding:24px;border:1px solid #eee8db;border-radius:8px"><h2 style="margin:0 0 20px;color:#a77e2f;border-bottom:2px solid #c9a24b;padding-bottom:12px">New website enquiry</h2><p><strong>Name:</strong> ${escapeHtml(name)}</p><p><strong>Email:</strong> ${escapeHtml(email)}</p><p><strong>Message:</strong><br>${escapeHtml(message).replace(/\r?\n/g, "<br>")}</p><p style="color:#777;font-size:12px;margin-top:24px">Received: ${escapeHtml(at)}</p></div>`,
-      });
-      delivered = true;
-    } catch (err) {
-      console.error("Contact email delivery failed:", err);
-    }
+  try {
+    const result = await sendEmailViaProvider({
+      to: process.env.EMAIL_TO || process.env.EMAIL_USER,
+      replyTo: email,
+      subject: `New enquiry from ${name} — IGBALODE ALHAJA`,
+      text: `Name: ${name}\nEmail: ${email}\nMessage: ${message}\nTimestamp: ${at}`,
+      html: `<div style="font-family:Arial,sans-serif;color:#24211c;line-height:1.6;max-width:640px;margin:0 auto;padding:24px;border:1px solid #eee8db;border-radius:8px"><h2 style="margin:0 0 20px;color:#a77e2f;border-bottom:2px solid #c9a24b;padding-bottom:12px">New website enquiry</h2><p><strong>Name:</strong> ${escapeHtml(name)}</p><p><strong>Email:</strong> ${escapeHtml(email)}</p><p><strong>Message:</strong><br>${escapeHtml(message).replace(/\r?\n/g, "<br>")}</p><p style="color:#777;font-size:12px;margin-top:24px">Received: ${escapeHtml(at)}</p></div>`,
+    });
+    delivered = result.sent;
+    if (!delivered) console.error("Contact email not delivered:", result.reason);
+  } catch (err) {
+    console.error("Contact email delivery failed:", err.message);
   }
 
   if (!saved && !delivered)
@@ -653,11 +700,15 @@ router.post("/orders", async (req, res) => {
     }
     const recipient = typeof customer.email === "string" ? customer.email.trim() : "";
     let orderEmailResult = { sent: false, reason: "Email not attempted" };
-    try {
-      orderEmailResult = await sendOrderStatusEmail(order);
-    } catch (err) {
-      console.error("Initial order email failed:", err);
-      orderEmailResult = { sent: false, reason: "SMTP delivery failed" };
+    if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipient)) {
+      try {
+        orderEmailResult = await sendOrderStatusEmail(order);
+      } catch (err) {
+        console.error("Initial order email failed:", err.message);
+        orderEmailResult = { sent: false, reason: "Email provider delivery failed" };
+      }
+    } else {
+      orderEmailResult = { sent: false, reason: "Customer email missing or invalid" };
     }
     await recordOrderNotification(code, "Pending", recipient, orderEmailResult);
     console.log("🛍️ New order:", code);
@@ -739,18 +790,15 @@ router.post("/admin/forgot-password", async (req, res) => {
     expiresAt: new Date(Date.now() + 10 * 60 * 1000),
     used: false,
   });
-  const transport = getMailer();
-  if (!transport) {
-    return res.status(503).json({ error: "Email service is not configured" });
-  }
   try {
-    await transport.sendMail({
-      from: `"IGBALODE ALHAJA LUXURY WEARS" <${process.env.EMAIL_USER}>`,
+    const result = await sendEmailViaProvider({
       to: businessEmail,
+      replyTo: process.env.EMAIL_USER,
       subject: "IGBALODE ALHAJA Admin Password Reset Code",
       text: `Your admin password reset code is ${code}. It expires in 10 minutes.`,
       html: `<p>Your admin password reset code is:</p><h2 style="letter-spacing:.2em">${code}</h2><p>This code expires in 10 minutes.</p>`,
     });
+    if (!result.sent) return res.status(502).json({ error: result.reason || "Could not send reset code" });
     res.json({ ok: true, message: "Reset code sent" });
   } catch (err) {
     console.error("Admin password reset email failed:", err);
@@ -792,9 +840,25 @@ router.post("/admin/reset-password", async (req, res) => {
 });
 
 router.get("/admin/email-status", adminAuth, async (req, res) => {
+  if (process.env.RESEND_API_KEY) {
+    if (!process.env.EMAIL_FROM) {
+      return res.json({
+        configured: false,
+        provider: "resend",
+        verified: false,
+        reason: "EMAIL_FROM is not configured",
+      });
+    }
+    return res.json({
+      configured: true,
+      provider: "resend",
+      verified: null,
+      reason: "Resend key configured",
+    });
+  }
   const configured = !!(process.env.EMAIL_USER && process.env.EMAIL_APP_PASSWORD);
   if (!configured) {
-    return res.json({ configured: false, verified: false, reason: "SMTP not configured" });
+    return res.json({ configured: false, provider: "none", verified: false, reason: "Email provider not configured" });
   }
   const transport = getMailer();
   try {
@@ -803,6 +867,47 @@ router.get("/admin/email-status", adminAuth, async (req, res) => {
   } catch (err) {
     console.error("SMTP verification failed:", err.message);
     res.json({ configured: true, verified: false, reason: "SMTP verification failed" });
+  }
+});
+
+router.post("/admin/test-email", adminAuth, async (req, res) => {
+  const recipient = typeof req.body?.email === "string" ? req.body.email.trim() : "";
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipient)) {
+    return res.status(400).json({ sent: false, reason: "Invalid recipient email" });
+  }
+  try {
+    const result = await sendEmailViaProvider({
+      to: recipient,
+      subject: "IGBALODE ALHAJA email test",
+      text: "This is a test email from IGBALODE ALHAJA LUXURY WEARS.",
+      html: `<div style="font-family:Arial,sans-serif;color:#24211c"><h2>IGBALODE ALHAJA LUXURY WEARS</h2><p>This is a test email.</p><p style="color:#8a6d2b;font-style:italic">Elegance redefined, Pure sophistication.</p></div>`,
+      replyTo: process.env.EMAIL_USER,
+    });
+    if (!result.sent) return res.status(502).json(result);
+    res.json(result);
+  } catch (err) {
+    console.error("Admin email test failed:", err.message);
+    res.status(502).json({ sent: false, reason: err.message || "Email provider delivery failed" });
+  }
+});
+
+router.post("/admin/orders/:code/retry-email", adminAuth, async (req, res) => {
+  try {
+    const orders = await getOrders();
+    const order = orders.find(
+      (item) => item.code.toUpperCase() === req.params.code.toUpperCase()
+    );
+    if (!order) return res.status(404).json({ sent: false, reason: "Order not found" });
+    if (await notificationAlreadySent(order.code, order.status)) {
+      return res.json({ sent: true, duplicate: true, reason: "Already sent for this status" });
+    }
+    const result = await sendOrderStatusEmail(order);
+    await recordOrderNotification(order.code, order.status, order.customer?.email || "", result);
+    if (!result.sent) return res.status(502).json(result);
+    res.json(result);
+  } catch (err) {
+    console.error("Order email retry failed:", err.message);
+    res.status(502).json({ sent: false, reason: "Email provider delivery failed" });
   }
 });
 
@@ -1006,8 +1111,12 @@ router.patch("/admin/orders/:code", adminAuth, async (req, res) => {
   await setOrders(orders);
   let emailResult = null;
   const shouldSendStatusEmail =
-    statusChanged &&
-    ["Pending", "Confirmed", "Processing", "Shipped", "Delivered", "Cancelled"].includes(order.status);
+    (statusChanged &&
+      ["Pending", "Confirmed", "Processing", "Shipped", "Delivered", "Cancelled"].includes(order.status))
+    ||
+    (!statusChanged &&
+      status &&
+      await notificationFailed(order.code, status));
   if (shouldSendStatusEmail) {
     try {
       if (await notificationAlreadySent(order.code, order.status)) {
@@ -1018,7 +1127,7 @@ router.patch("/admin/orders/:code", adminAuth, async (req, res) => {
       }
     } catch (err) {
       console.error("Order status email failed:", err);
-      emailResult = { sent: false, reason: "SMTP delivery failed" };
+      emailResult = { sent: false, reason: "Email provider delivery failed" };
       await recordOrderNotification(order.code, order.status, order.customer?.email || "", emailResult);
     }
   }
