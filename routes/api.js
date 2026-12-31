@@ -15,9 +15,15 @@ let cachedClient = null;
 let cachedDb = null;
 
 async function getDb() {
-  if (cachedDb) return cachedDb;
   if (!process.env.MONGODB_URI) return null;
-  if (!cachedClient) {
+  if (cachedClient && cachedClient.isConnected()) {
+    if (!cachedDb) cachedDb = cachedClient.db(process.env.MONGODB_DB || "igbalode");
+    return cachedDb;
+  }
+  try { if (cachedClient) await cachedClient.close(); } catch {}
+  cachedClient = null;
+  cachedDb = null;
+  try {
     cachedClient = new MongoClient(process.env.MONGODB_URI, {
       maxPoolSize: 5,
       minPoolSize: 0,
@@ -25,17 +31,22 @@ async function getDb() {
       serverSelectionTimeoutMS: 5000,
     });
     await cachedClient.connect();
-  }
-  cachedDb = cachedClient.db(process.env.MONGODB_DB || "igbalode");
+    cachedDb = cachedClient.db(process.env.MONGODB_DB || "igbalode");
 
-  // Create index safely — won't crash the app on duplicates
-  try {
-    await cachedDb.collection("orders").createIndex({ code: 1 });
+    // Create index safely — won't crash the app on duplicates
+    try {
+      await cachedDb.collection("orders").createIndex({ code: 1 });
+    } catch (err) {
+      console.warn("createIndex skipped:", err.message);
+    }
+
+    return cachedDb;
   } catch (err) {
-    console.warn("createIndex skipped:", err.message);
+    cachedClient = null;
+    cachedDb = null;
+    console.warn("MongoDB unavailable, falling back to bundled JSON:", err.message);
+    return null;
   }
-
-  return cachedDb;
 }
 
 const PBKDF2_ITERATIONS = 120000;

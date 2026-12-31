@@ -31,7 +31,7 @@ app.use(express.urlencoded({ extended: true }));
 app.use("/api", apiRoutes);
 app.use((err, req, res, next) => {
   if (req.path.startsWith("/api/")) {
-    const status = Number(err.status || err.statusCode) || 400;
+    const status = Number(err.status || err.statusCode) || 500;
     return res.status(status).json({ error: err.message || "Invalid request" });
   }
   return next(err);
