@@ -225,13 +225,42 @@ function getMailer() {
 }
 
 async function sendEmailViaProvider({ to, subject, text, html, replyTo }) {
+  const resendKey = process.env.RESEND_API_KEY;
+  const from = process.env.EMAIL_FROM || (process.env.EMAIL_USER
+    ? `"IGBALODE ALHAJA LUXURY WEARS" <${process.env.EMAIL_USER}>`
+    : "IGBALODE ALHAJA LUXURY WEARS");
+  if (resendKey) {
+    if (!from) {
+      return { sent: false, provider: "resend", reason: "EMAIL_FROM is not configured" };
+    }
+    const response = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${resendKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        from,
+        to: [to],
+        reply_to: replyTo || process.env.EMAIL_USER || undefined,
+        subject,
+        text,
+        html,
+      }),
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      const message = typeof payload.message === "string" ? payload.message : "Resend delivery rejected";
+      throw new Error(message);
+    }
+    if (!payload.id) throw new Error("Resend accepted no message ID");
+    return { sent: true, provider: "resend", messageId: payload.id, reason: null };
+  }
+
   const transport = getMailer();
   if (!transport) {
     return { sent: false, provider: "smtp", reason: "SMTP not configured" };
   }
-  const from = process.env.EMAIL_FROM || (process.env.EMAIL_USER
-    ? `"IGBALODE ALHAJA LUXURY WEARS" <${process.env.EMAIL_USER}>`
-    : "IGBALODE ALHAJA LUXURY WEARS");
   try {
     const info = await transport.sendMail({ from, to, replyTo: replyTo || process.env.EMAIL_USER, subject, text, html });
     if (!info?.accepted?.length) throw new Error("SMTP server accepted no recipients");
@@ -540,6 +569,20 @@ async function sendOrderStatusEmail(order) {
   return result;
 }
 
+function formatDateTime(value) {
+  if (!value) return "";
+  const d = new Date(value);
+  return d.toLocaleString("en-NG", {
+    weekday: "long",
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZoneName: "short",
+  });
+}
+
 async function getAllProducts() {
   const custom = await getProducts();
   const db = await getDb();
@@ -832,7 +875,11 @@ router.post("/orders", async (req, res) => {
     }
     await recordOrderNotification(code, "Pending", recipient, orderEmailResult);
     const businessEmailResult = await sendBusinessNewOrderEmail(order);
-    await recordOrderNotification(code, "business_new_order", process.env.EMAIL_TO || "", businessEmailResult);
+    if (businessEmailResult.sent) {
+      await recordOrderNotification(code, "business_new_order", process.env.EMAIL_TO || "", businessEmailResult);
+    } else {
+      console.error("Business new-order notification failed:", businessEmailResult.reason);
+    }
     console.log("🛍️ New order:", code);
     res.json({ ok: true, code, order, email: orderEmailResult, businessEmail: businessEmailResult });
   } catch (err) {
