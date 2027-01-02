@@ -1,4 +1,4 @@
-﻿// Shared UI: navbar, footer, toast, mobile nav, reveal observer, icons.
+﻿
 const Icons = {
   search: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>`,
   heart: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>`,
@@ -29,6 +29,13 @@ function videoSourceType(url) {
   if (lower.includes(".mov")) return "video/quicktime";
   if (lower.includes(".mkv")) return "video/x-matroska";
   return "video/mp4";
+}
+
+function stockInfo(p) {
+  const stock = Number(p.stock || 0);
+  if (stock <= 0) return { label: "Out of Stock", cls: "stock-out", disabled: true };
+  if (stock < 5) return { label: `Low Stock: ${stock} left`, cls: "stock-low", disabled: false };
+  return { label: `In Stock (${stock})`, cls: "stock-in", disabled: false };
 }
 
 const UI = {
@@ -253,7 +260,7 @@ const UI = {
     els.forEach((e) => io.observe(e));
   },
 
-  productCard(p) {
+productCard(p) {
     const badge = p.badge
       ? `<span class="product-badge ${p.isNew ? "new" : ""}">${p.badge}</span>`
       : "";
@@ -293,15 +300,16 @@ const UI = {
             </button>
           </div>
         </div>
-        <div class="product-info">
+<div class="product-info">
           <span class="product-cat">${p.category}</span>
           <a href="/product?slug=${p.slug}"><h3 class="product-name">${p.name}</h3></a>
           <div class="product-price-row">
             <span class="product-price">${window.CONFIG.formatPrice(p.price)}</span>
             ${p.oldPrice ? `<span class="product-old">${window.CONFIG.formatPrice(p.oldPrice)}</span>` : ""}
           </div>
+          <span class="product-stock ${stockInfo(p).cls}">${stockInfo(p).label}</span>
           <div class="product-add">
-            <button class="btn btn-dark add-to-cart-btn" data-id="${p.id}">Add to Cart</button>
+            <button class="btn btn-dark add-to-cart-btn" data-id="${p.id}" ${stockInfo(p).disabled ? "disabled" : ""}>Add to Cart</button>
           </div>
         </div>
       </article>

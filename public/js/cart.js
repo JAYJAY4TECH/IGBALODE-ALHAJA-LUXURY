@@ -5,6 +5,17 @@
 
   const DELIVERY_FEE = 0;
 
+  let productsById = {};
+  try {
+    const pr = await fetch(`${window.CONFIG.apiBase}/api/products`);
+    if (pr.ok) productsById = Object.fromEntries((await pr.json()).map((p) => [p.id, p]));
+  } catch (e) {}
+
+  function stockOf(item) {
+    const p = productsById[item.id];
+    return Number(p?.stock || 0);
+  }
+
   function render() {
     const cart = Store.getCart();
     const itemsEl = document.getElementById("cartItems");
@@ -34,6 +45,13 @@
               <h3><a href="/product?slug=${item.slug}">${item.name}</a></h3>
               <p class="meta">${item.size ? "Size: " + item.size : ""}${item.color ? " · " + item.color : ""}</p>
               <span class="cart-item-price">${window.CONFIG.formatPrice(item.price)}</span>
+              <p style="font-size:0.75rem;color:#8a6d2b;margin:0.25rem 0 0">${
+                stockOf(item) <= 0
+                  ? "Out of stock"
+                  : item.qty >= stockOf(item)
+                    ? `Only ${stockOf(item)} available`
+                    : `${stockOf(item)} in stock`
+              }</p>
             </div>
             <div class="cart-item-controls">
               <div class="qty-selector">
@@ -61,10 +79,15 @@
       <a href="/shop" class="btn btn-outline btn-block" style="margin-top:0.75rem;justify-content:center">Continue Shopping</a>
     `;
 
-    // Bind
+    
     itemsEl.querySelectorAll(".qty-inc").forEach((b) =>
       b.addEventListener("click", () => {
         const item = Store.getCart().find((i) => i.key === b.dataset.key);
+        const stock = stockOf(item);
+        if (item.qty >= stock) {
+          UI.toast(`Only ${stock} available`);
+          return;
+        }
         Store.updateQty(b.dataset.key, item.qty + 1);
         render();
       })

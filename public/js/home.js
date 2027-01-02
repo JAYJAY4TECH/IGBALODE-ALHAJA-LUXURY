@@ -4,7 +4,7 @@
   UI.renderFooter();
   UI.bindProductCardEvents();
 
-  // Fetch products
+  
   let products = [];
   try {
     const res = await fetch(`${window.CONFIG.apiBase}/api/products`);
@@ -17,7 +17,7 @@
     UI.toast("Products could not be loaded. Please refresh the page.");
   }
 
-  // Categories
+  
   const categories = [
     { name: "Luxury Abaya", image: "" },
     { name: "Dubai Abaya", image: "" },
@@ -40,7 +40,7 @@
 
   UI.observeReveals();
 
-  // Newsletter
+  
   document.getElementById("newsletterForm").addEventListener("submit", async (e) => {
     e.preventDefault();
     const email = e.target.email.value.trim();

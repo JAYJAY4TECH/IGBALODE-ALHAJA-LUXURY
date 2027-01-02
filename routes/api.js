@@ -130,6 +130,52 @@ async function deleteProduct(id) {
   writeJSON(PRODUCTS_JSON, list);
 }
 
+async function decrementStock(items) {
+  const db = await getDb();
+  for (const item of items) {
+    const qty = Number(item.qty) || 0;
+    if (qty <= 0) continue;
+    if (!db) {
+      const list = readJSON(PRODUCTS_JSON, []);
+      const idx = list.findIndex((p) => p.id === item.id);
+      if (idx < 0) return `Product not found: ${item.name}`;
+      const stock = Number(list[idx].stock) || 0;
+      if (stock < qty) return `Only ${stock} left for ${list[idx].name}`;
+      list[idx] = { ...list[idx], stock: stock - qty };
+      writeJSON(PRODUCTS_JSON, list);
+    } else {
+      const result = await db.collection("products").updateOne(
+        { id: item.id, stock: { $gte: qty } },
+        { $inc: { stock: -qty } }
+      );
+      if (result.matchedCount === 0) {
+        const product = await db.collection("products").findOne({ id: item.id });
+        if (!product) return `Product not found: ${item.name}`;
+        const stock = Number(product.stock) || 0;
+        if (stock < qty) return `Only ${stock} left for ${product.name}`;
+        await db.collection("products").updateOne({ id: item.id }, { $inc: { stock: -qty } });
+      }
+    }
+  }
+  return null;
+}
+
+async function restoreStock(items) {
+  const db = await getDb();
+  for (const item of items) {
+    const qty = Number(item.qty) || 0;
+    if (qty <= 0) continue;
+    if (!db) {
+      const list = readJSON(PRODUCTS_JSON, []);
+      const idx = list.findIndex((p) => p.id === item.id);
+      if (idx >= 0) list[idx] = { ...list[idx], stock: (Number(list[idx].stock) || 0) + qty };
+      writeJSON(PRODUCTS_JSON, list);
+    } else {
+      await db.collection("products").updateOne({ id: item.id }, { $inc: { stock: qty } });
+    }
+  }
+}
+
 async function getOrders() {
   const db = await getDb();
   return db
@@ -876,13 +922,21 @@ router.post("/orders", async (req, res) => {
     history: [{ status: "Pending", at: new Date().toISOString() }],
   };
   try {
-    const db = await getDb();
-    if (db) {
-      await db.collection("orders").insertOne(order);
-    } else {
-      const orders = readJSON(ORDERS_JSON, []);
-      orders.push(order);
-      writeJSON(ORDERS_JSON, orders);
+    const stockError = await decrementStock(items);
+    if (stockError) return res.status(400).json({ error: stockError });
+    let stockReduced = true;
+    try {
+      const db = await getDb();
+      if (db) {
+        await db.collection("orders").insertOne(order);
+      } else {
+        const orders = readJSON(ORDERS_JSON, []);
+        orders.push(order);
+        writeJSON(ORDERS_JSON, orders);
+      }
+    } catch (err) {
+      if (stockReduced) await restoreStock(items);
+      throw err;
     }
     const recipient = typeof customer.email === "string" ? customer.email.trim() : "";
     let orderEmailResult = { sent: false, reason: "Email not attempted" };
@@ -1247,6 +1301,7 @@ router.post("/admin/products", adminAuth, async (req, res) => {
     badge: p.badge || null,
     popularity: Number(p.popularity || 80),
     isNew: p.isNew !== undefined ? !!p.isNew : true,
+    stock: Number.isFinite(Number(p.stock)) ? Math.max(0, Math.floor(Number(p.stock))) : 0,
     colors: parseList(p.colors),
     sizes: parseList(p.sizes),
     description: p.description || "",
@@ -1318,6 +1373,9 @@ router.patch("/admin/orders/:code", adminAuth, async (req, res) => {
   if (trackingNumber) order.trackingNumber = trackingNumber;
   order.updatedAt = new Date().toISOString();
 
+  if (status === "Cancelled" && previousStatus !== "Cancelled") {
+    await restoreStock(order.items);
+  }
   await setOrders(orders);
   let emailResult = null;
   const shouldSendStatusEmail =
@@ -1379,8 +1437,8 @@ router.post("/checkout/paystack", async (req, res) => {
         const order = orders.find((item) => item.code.toUpperCase() === orderCode.toUpperCase());
         if (order) {
           order.paymentReference = data.data.reference;
-          order.updatedAt = new Date().toISOString();
-          await setOrders(orders);
+order.updatedAt = new Date().toISOString();
+  await setOrders(orders);
         }
       } catch (err) {
         console.error("Could not store Paystack reference:", err);

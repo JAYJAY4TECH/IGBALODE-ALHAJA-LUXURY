@@ -95,14 +95,31 @@
       payment: "banktransfer",
     };
 
-    const cart = Store.getCart();
+const cart = Store.getCart();
     if (!cart.length) { UI.toast("Your cart is empty"); return; }
+
+    let productsById = {};
+    try {
+      const pr = await fetch(`${window.CONFIG.apiBase}/api/products`);
+      if (pr.ok) productsById = Object.fromEntries((await pr.json()).map((p) => [p.id, p]));
+    } catch (e) {}
+    for (const item of cart) {
+      const stock = Number(productsById[item.id]?.stock || 0);
+      if (stock <= 0) {
+        UI.toast(`${item.name} is out of stock`);
+        return;
+      }
+      if (item.qty > stock) {
+        UI.toast(`Only ${stock} available for ${item.name}`);
+        return;
+      }
+    }
 
     const subtotal = Store.cartSubtotal();
     const delivery = DELIVERY_FEE;
     const total = subtotal;
 
-    // Save order server-side first
+    
     let orderCode = null;
     try {
       const res = await fetch(`${window.CONFIG.apiBase}/api/orders`, {

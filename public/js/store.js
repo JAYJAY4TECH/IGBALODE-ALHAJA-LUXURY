@@ -1,9 +1,9 @@
-﻿// Client-side persistence for cart & wishlist (localStorage).
+﻿
 const CART_KEY = "igbalode_cart_v1";
 const WISHLIST_KEY = "igbalode_wishlist_v1";
 
 const Store = {
-  // ---------- CART ----------
+  
   getCart() {
     try {
       return JSON.parse(localStorage.getItem(CART_KEY)) || [];
@@ -60,7 +60,7 @@ const Store = {
     return this.getCart().reduce((s, i) => s + i.price * i.qty, 0);
   },
 
-  // ---------- WISHLIST ----------
+  
   getWishlist() {
     try {
       return JSON.parse(localStorage.getItem(WISHLIST_KEY)) || [];

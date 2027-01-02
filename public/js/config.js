@@ -1,6 +1,4 @@
-﻿// Business config — fetched from /api/config at runtime.
-// Fallback values are clearly labelled placeholders.
-const FALLBACK_CONFIG = {
+﻿const FALLBACK_CONFIG = {
   apiBase: window.__API_BASE__ || "",
   businessName: "IGBALODE ALHAJA LUXURY WEARS",
   brandTag: "Elegance redefined, Pure sophistication",
@@ -13,7 +11,7 @@ const FALLBACK_CONFIG = {
   instagram: "https://www.instagram.com/igbalode_alhaja1?cnvx=MWZ6cDd5cncydGI4bw==",
   facebook: "https://www.facebook.com/share/1EguCXu2XT/?mibextid=wwXIfr",
   tiktok: "https://www.tiktok.com/@igbalode.alhaja1?_r=1&_t=ZS-9Cbjk1Yg4ka",
-  address: "Ibadan, Nigeria",                // PLACEHOLDER
+  address: "Ibadan, Nigeria",
   paystackPublicKey: "",
   bank: {
     name: "UBA",

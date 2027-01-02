@@ -14,18 +14,18 @@
     return;
   }
 
-  // --- URL params ---
+  
   const params = new URLSearchParams(location.search);
   const initialCategory = params.get("category") || "";
 
-  // --- State ---
+  
   const state = {
     search: "",
     categories: initialCategory ? [initialCategory] : [],
     price: "all",
   };
 
-  // --- Categories list ---
+  
   const categories = [...new Set(products.map((p) => p.category))];
   document.getElementById("categoryFilters").innerHTML = categories
     .map(
@@ -65,7 +65,7 @@
     render();
   });
 
-  // Mobile filter toggle
+  
   const filters = document.getElementById("filters");
   const openFilters = () => {
     filters.classList.add("mobile-open");
@@ -91,7 +91,7 @@
     }
   });
 
-  // Quick view
+  
   const quickView = document.getElementById("quickView");
   const qvImage = document.getElementById("qvImage");
   const qvBody = document.getElementById("qvBody");
@@ -185,7 +185,7 @@
         <a href="/product?slug=${p.slug}" class="btn btn-outline">View Details</a>
       </div>
     `;
-    // Option toggle
+    
     qvBody.querySelectorAll(".size-btn").forEach((b) =>
       b.addEventListener("click", () => {
         qvBody.querySelectorAll(".size-btn").forEach((x) => x.classList.remove("active"));
@@ -222,7 +222,7 @@
     }
   });
 
-  // --- Filtering ---
+  
   function applyFilters() {
     let list = [...products];
     if (state.search) {

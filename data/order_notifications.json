@@ -1,1 +1,56 @@
-[]
+[
+  {
+    "orderCode": "IGB-C4EDB8",
+    "status": "Pending",
+    "email": "test@example.com",
+    "sent": false,
+    "reason": "SMTP not configured",
+    "messageId": null,
+    "attemptedAt": "2027-01-02T09:14:37.490Z"
+  },
+  {
+    "orderCode": "IGB-C4EDB8",
+    "status": "Cancelled",
+    "email": "test@example.com",
+    "sent": false,
+    "reason": "SMTP not configured",
+    "messageId": null,
+    "attemptedAt": "2027-01-02T09:15:13.535Z"
+  },
+  {
+    "orderCode": "IGB-D5B747",
+    "status": "Pending",
+    "email": "t3@example.com",
+    "sent": false,
+    "reason": "SMTP not configured",
+    "messageId": null,
+    "attemptedAt": "2027-01-02T09:19:28.133Z"
+  },
+  {
+    "orderCode": "IGB-D5B747",
+    "status": "Cancelled",
+    "email": "t3@example.com",
+    "sent": false,
+    "reason": "SMTP not configured",
+    "messageId": null,
+    "attemptedAt": "2027-01-02T09:19:28.439Z"
+  },
+  {
+    "orderCode": "IGB-496CBE",
+    "status": "Pending",
+    "email": "t4@example.com",
+    "sent": false,
+    "reason": "SMTP not configured",
+    "messageId": null,
+    "attemptedAt": "2027-01-02T09:21:24.724Z"
+  },
+  {
+    "orderCode": "IGB-496CBE",
+    "status": "Cancelled",
+    "email": "t4@example.com",
+    "sent": false,
+    "reason": "SMTP not configured",
+    "messageId": null,
+    "attemptedAt": "2027-01-02T09:21:24.978Z"
+  }
+]

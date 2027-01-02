@@ -138,7 +138,7 @@ document.querySelectorAll(".tab-btn").forEach((b) =>
   })
 );
 
-// ---------- IMAGE UPLOAD ----------
+
 let uploadedImages = [];
 const uploadZone = document.getElementById("uploadZone");
 const fileInput = document.getElementById("fileInput");
@@ -264,6 +264,7 @@ document.getElementById("productForm").addEventListener("submit", async (e) => {
     name: document.getElementById("pName").value.trim(),
     category: document.getElementById("pCategory").value,
     price: document.getElementById("pPrice").value,
+    stock: document.getElementById("pStock").value,
     colors: parseList(document.getElementById("pColors").value),
     sizes: parseList(document.getElementById("pSizes").value),
     description: document.getElementById("pDescription").value.trim(),
@@ -302,6 +303,7 @@ window.editProduct = async (id) => {
   document.getElementById("pName").value = p.name;
   document.getElementById("pCategory").value = p.category;
   document.getElementById("pPrice").value = p.price;
+  document.getElementById("pStock").value = p.stock ?? 0;
   document.getElementById("pColors").value = (p.colors || []).join(", ");
   document.getElementById("pSizes").value = (p.sizes || []).join(", ");
   document.getElementById("pDescription").value = p.description || "";
@@ -338,7 +340,7 @@ async function loadProducts() {
       <img src="${p.images[0] || ''}" alt="${p.name}" />
       <div class="info">
         <h4>${p.name}</h4>
-        <span>${p.category} · ₦${Number(p.price).toLocaleString()}</span>
+        <span>${p.category} · ₦${Number(p.price).toLocaleString()} · Stock: ${p.stock ?? 0}</span>
       </div>
       <button class="btn btn-sm btn-dark" onclick="editProduct('${p.id}')">Edit</button>
       <button class="btn btn-danger" onclick="deleteProduct('${p.id}')">Delete</button>

@@ -35,7 +35,13 @@
     ...productVideos.map((url) => ({ type: "video", url })),
   ];
 
-  // Render detail
+  
+  const stock = Number(product.stock || 0);
+  const stockInfo = stock <= 0
+    ? { label: "Out of Stock", cls: "stock-out" }
+    : stock < 5
+      ? { label: `Low Stock: ${stock} left`, cls: "stock-low" }
+      : { label: `In Stock (${stock})`, cls: "stock-in" };
   const selected = {
     size: product.sizes[0],
     color: product.colors[0],
@@ -68,6 +74,7 @@
         ${product.oldPrice ? `<span class="old">${window.CONFIG.formatPrice(product.oldPrice)}</span>` : ""}
       </div>
       <p class="detail-desc">${product.description}</p>
+      <div style="margin:0.75rem 0"><span class="product-stock ${stockInfo.cls}">${stockInfo.label}</span>${stock < 5 && stock > 0 ? `<span style="font-size:0.8rem;color:#8a6d2b;margin-left:0.5rem">Only ${stock} left</span>` : ""}</div>
 
       <div class="detail-option-label">Size</div>
       <div class="size-options" id="sizes">
@@ -97,8 +104,8 @@
       </div>
 
       <div class="detail-actions">
-        <button class="btn btn-dark" id="addToCart">Add to Cart</button>
-        <button class="btn btn-gold" id="buyNow">Buy Now</button>
+        <button class="btn btn-dark" id="addToCart" ${stock <= 0 ? "disabled" : ""}>Add to Cart</button>
+        <button class="btn btn-gold" id="buyNow" ${stock <= 0 ? "disabled" : ""}>Buy Now</button>
       </div>
       <a href="${window.CONFIG.whatsappLink(`Hello! I'd like to order: ${product.name} (${window.CONFIG.formatPrice(product.price)}).`)}" target="_blank" rel="noopener" class="btn btn-outline btn-block" style="justify-content:center">
         ${Icons.whatsapp} Order via WhatsApp
@@ -185,7 +192,7 @@
     document.getElementById("qtyVal").textContent = selected.qty;
   });
   document.getElementById("qtyPlus").addEventListener("click", () => {
-    selected.qty = Math.min(99, selected.qty + 1);
+    selected.qty = Math.min(Math.max(1, stock), selected.qty + 1);
     document.getElementById("qtyVal").textContent = selected.qty;
   });
 
