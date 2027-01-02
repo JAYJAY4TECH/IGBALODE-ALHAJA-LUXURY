@@ -154,10 +154,10 @@ const UI = {
             <div>
               <h4>Shop</h4>
               <ul>
-                <li><a href="/shop?category=Luxury%20Abaya">Luxury Abaya</a></li>
-                <li><a href="/shop?category=Dubai%20Abaya">Dubai Abaya</a></li>
+                <li><a href="/shop?category=Luxury%20Abaya">Luxury</a></li>
+                <li><a href="/shop?category=Dubai%20Abaya">Dubai</a></li>
                 <li><a href="/shop?category=Hijab">Hijab</a></li>
-                <li><a href="/shop?category=Turkey%20Wears">Turkey Wears</a></li>
+                <li><a href="/shop?category=Turkey%20Wears">Turkish</a></li>
                 <li><a href="https://share.google/COW7aKlgycl7XBoDb" target="_blank" rel="noopener">Store Location</a></li>
               </ul>
             </div>

@@ -1160,6 +1160,13 @@ img[src=""] { display: none; }
   .product-add .btn { min-height: 44px; }
 }
 
+.product-info { text-align: center; }
+.product-cat,
+.product-name { text-align: center; }
+.product-price-row { justify-content: center; }
+.product-add { text-align: center; }
+.product-add .btn { text-align: center; justify-content: center; }
+
 @media (min-width: 768px) and (max-width: 1023px) {
   .product-grid { grid-template-columns: repeat(2, 1fr); gap: 1.5rem; }
 }

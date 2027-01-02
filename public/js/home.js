@@ -18,19 +18,19 @@
   }
 
   
-  const categories = [
-    { name: "Luxury Abaya", image: "" },
-    { name: "Dubai Abaya", image: "" },
-    { name: "Hijab", image: "" },
-    { name: "Turkey Wears", image: "" },
+const categories = [
+    { label: "Luxury", query: "Luxury Abaya", img: "/images/luxury.jpeg" },
+    { label: "Dubai", query: "Dubai Abaya", img: "/images/dubai.jpeg" },
+    { label: "Hijab", query: "Hijab", img: "/images/hijab.jpeg" },
+    { label: "Turkish", query: "Turkey Wears", img: "/images/turkish.jpeg" },
   ];
   document.getElementById("categories").innerHTML = categories
     .map(
       (c, i) => `
-      <a href="/shop?category=${encodeURIComponent(c.name)}" class="cat-card reveal reveal-delay-${i + 1}">
-        <img src="${c.image}" alt="${c.name}" loading="lazy" />
+      <a href="/shop?category=${encodeURIComponent(c.query)}" class="cat-card reveal reveal-delay-${i + 1}">
+        <img src="${c.img}" alt="${c.label}" loading="lazy" />
         <div class="cat-card-label">
-          <h3>${c.name}</h3>
+          <h3>${c.label}</h3>
           <span>Explore →</span>
         </div>
       </a>`
