@@ -1524,3 +1524,9 @@ img, video { max-width: 100%; height: auto; display: block; }
 .product-stock.stock-low { color: #8a6d2b; }
 .product-stock.stock-out { color: #b02a2a; }
 .add-to-cart-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+body { -webkit-user-select: none; user-select: none; -ms-user-select: none; }
+input, textarea, [contenteditable], select {
+  -webkit-user-select: text;
+  user-select: text;
+}
