@@ -284,8 +284,8 @@ productCard(p) {
           <div class="card-media-stage" data-card-id="${p.id}" data-media-index="0">
             ${cover
               ? cover.type === "video"
-                ? `<video muted loop autoplay playsinline preload="metadata" style="pointer-events:none"><source src="${cover.url}" type="${videoSourceType(cover.url)}"></video>`
-                : `<a href="/product?slug=${p.slug}"><img src="${cover.url}" alt="${p.name}" loading="lazy" /></a>`
+                ? `<video muted loop playsinline preload="metadata" poster="${p.images?.find(Boolean) || ""}" style="pointer-events:none"><source src="${cover.url}" type="${videoSourceType(cover.url)}"></video>`
+                : `<a href="/product?slug=${p.slug}"><img src="${cover.url}" alt="${p.name}" loading="lazy" decoding="async" width="600" height="750" /></a>`
               : ""}
           </div>
           ${mediaCount > 1 ? `
@@ -318,17 +318,24 @@ productCard(p) {
 
   bindProductCardEvents() {
     if ("IntersectionObserver" in window) {
+      if (window.__cardVideoObserver) window.__cardVideoObserver.disconnect();
       const videoObserver = new IntersectionObserver((entries) => {
         entries.forEach((entry) => {
           const video = entry.target;
           if (entry.isIntersecting) video.play().catch(() => {});
-          else video.pause();
+          else {
+            video.pause();
+            try { video.currentTime = 0; } catch (_) {}
+          }
         });
-      }, { rootMargin: "100px 0px", threshold: 0.15 });
+      }, { rootMargin: "200px 0px", threshold: 0.15 });
+      window.__cardVideoObserver = videoObserver;
       document.querySelectorAll(".card-media-stage video").forEach((video) => videoObserver.observe(video));
     } else {
-      document.querySelectorAll(".card-media-stage video").forEach((video) => video.play().catch(() => {}));
+      document.querySelectorAll(".card-media-stage video").forEach((video) => video.pause());
     }
+    if (window.__productCardEventsBound) return;
+    window.__productCardEventsBound = true;
     document.addEventListener("click", (e) => {
       const cardArrow = e.target.closest(".card-media-arrow");
       if (cardArrow) {
@@ -349,13 +356,16 @@ productCard(p) {
         stage.dataset.mediaIndex = String(next);
         stage.querySelectorAll("video").forEach((video) => video.pause());
         const item = media[next];
-stage.innerHTML = item.type === "video"
-          ? `<video muted loop autoplay playsinline preload="metadata" style="pointer-events:none"><source src="${item.url}" type="${videoSourceType(item.url)}"></video>`
-          : `<a href="/product?slug=${product.slug}"><img src="${item.url}" alt="${product.name}" loading="lazy" /></a>`;
+        stage.innerHTML = item.type === "video"
+          ? `<video muted loop playsinline preload="metadata" poster="${product.images?.find(Boolean) || ""}" style="pointer-events:none"><source src="${item.url}" type="${videoSourceType(item.url)}"></video>`
+          : `<a href="/product?slug=${product.slug}"><img src="${item.url}" alt="${product.name}" loading="lazy" decoding="async" width="600" height="750" /></a>`;
         const counter = card.querySelector(".card-media-counter");
         if (counter) counter.textContent = `${next + 1}/${media.length}`;
         card.querySelectorAll(".image-dot").forEach((dot, i) => dot.classList.toggle("active", i === next));
-        stage.querySelector("video")?.play().catch(() => {});
+        const nextVideo = stage.querySelector("video");
+        if (nextVideo) {
+          window.__cardVideoObserver?.observe(nextVideo);
+        }
         return;
       }
       const addBtn = e.target.closest(".add-to-cart-btn");

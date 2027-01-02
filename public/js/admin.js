@@ -150,9 +150,73 @@ uploadZone.addEventListener("dragleave", () => uploadZone.classList.remove("drag
 uploadZone.addEventListener("drop", (e) => { e.preventDefault(); uploadZone.classList.remove("drag"); handleFiles(e.dataTransfer.files); });
 fileInput.addEventListener("change", (e) => handleFiles(e.target.files));
 
+async function compressUploadImage(file) {
+  if (!file.type.startsWith("image/")) return file;
+  if (typeof createImageBitmap === "function") {
+    try {
+      const bitmap = await createImageBitmap(file);
+      const scale = Math.min(1, 1200 / Math.max(bitmap.width, bitmap.height));
+      const width = Math.max(1, Math.round(bitmap.width * scale));
+      const height = Math.max(1, Math.round(bitmap.height * scale));
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = height;
+      const context = canvas.getContext("2d");
+      context.drawImage(bitmap, 0, 0, width, height);
+      bitmap.close();
+      const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.8));
+      if (!blob) return file;
+      const baseName = file.name.replace(/\.[^.]+$/, "") || "product";
+      return new File([blob], `${baseName}.jpg`, { type: "image/jpeg" });
+    } catch (_) {}
+  }
+
+  return new Promise((resolve) => {
+    const image = new Image();
+    const url = URL.createObjectURL(file);
+    image.onload = () => {
+      const scale = Math.min(1, 1200 / Math.max(image.naturalWidth, image.naturalHeight));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+      canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+      canvas.getContext("2d").drawImage(image, 0, 0, canvas.width, canvas.height);
+      canvas.toBlob((blob) => {
+        URL.revokeObjectURL(url);
+        if (!blob) return resolve(file);
+        const baseName = file.name.replace(/\.[^.]+$/, "") || "product";
+        resolve(new File([blob], `${baseName}.jpg`, { type: "image/jpeg" }));
+      }, "image/jpeg", 0.8);
+    };
+    image.onerror = () => {
+      URL.revokeObjectURL(url);
+      resolve(file);
+    };
+    image.src = url;
+  });
+}
+
 async function handleFiles(files) {
-  const selected = Array.from(files);
-  if (!selected.length) return;
+  const originalFiles = Array.from(files);
+  const selected = [];
+  if (!originalFiles.length) return;
+  const maxImages = 6;
+  if (uploadedImages.length + originalFiles.length > maxImages) {
+    toast("You can upload up to 6 images");
+    return;
+  }
+  let beforeBytes = 0;
+  let afterBytes = 0;
+  for (const file of originalFiles) {
+    beforeBytes += file.size;
+    const compressed = await compressUploadImage(file);
+    afterBytes += compressed.size;
+    selected.push(compressed);
+  }
+  if (afterBytes < beforeBytes) {
+    const beforeMB = (beforeBytes / 1024 / 1024).toFixed(1);
+    const afterMB = (afterBytes / 1024 / 1024).toFixed(1);
+    toast(`Images compressed: ${beforeMB} MB -> ${afterMB} MB`);
+  }
   const saveButton = document.getElementById("saveProductBtn");
   const progress = document.getElementById("imageUploadProgress");
   const bar = document.getElementById("imageUploadBar");

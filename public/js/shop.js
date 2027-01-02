@@ -124,7 +124,7 @@
       modalMedia.innerHTML = `
         ${item.type === "image"
           ? `<img src="${item.url}" alt="${p.name}" />`
-          : `<video src="${item.url}" muted loop autoplay playsinline preload="metadata" style="pointer-events:none"></video><span class="video-badge">▶ Video</span>`}
+          : `<video src="${item.url}" muted loop playsinline preload="metadata" poster="${p.images?.find(Boolean) || ""}" style="pointer-events:none"></video><span class="video-badge">▶ Video</span>`}
         ${media.length > 1 ? `
           <button type="button" class="media-arrow prev" aria-label="Previous media">‹</button>
           <button type="button" class="media-arrow next" aria-label="Next media">›</button>
@@ -262,6 +262,7 @@
     void grid.offsetWidth;
     grid.classList.add("stagger");
     UI.observeReveals();
+    UI.bindProductCardEvents();
   }
 
   render();

@@ -1525,6 +1525,26 @@ img, video { max-width: 100%; height: auto; display: block; }
 .product-stock.stock-out { color: #b02a2a; }
 .add-to-cart-btn:disabled { opacity: 0.5; cursor: not-allowed; }
 
+.product-media,
+.card-media-stage {
+  background: var(--cream);
+  aspect-ratio: 4 / 5;
+}
+.card-media-stage img,
+.card-media-stage video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  background: var(--cream);
+}
+.card-media-stage img {
+  opacity: 0;
+  animation: productMediaFade 280ms ease forwards;
+}
+@keyframes productMediaFade {
+  to { opacity: 1; }
+}
+
 body { -webkit-user-select: none; user-select: none; -ms-user-select: none; }
 input, textarea, [contenteditable], select {
   -webkit-user-select: text;
